@@ -128,6 +128,14 @@ def test_cli_requires_url():
     assert exc.value.code == 2
 
 
+def test_youtube_client_includes_js_runtime_args():
+    cfg = SyncConfig(channel_url="https://www.youtube.com/watch?v=solo1")
+    yt = YouTubeClient(cfg)
+    auth = yt._auth_args()
+    if yt.js_runtimes:
+        assert "--js-runtimes" in auth
+
+
 def test_auto_artist_and_auto_output_dir_resolution(tmp_path):
     cfg = SyncConfig(
         channel_url="https://www.youtube.com/@CoolBand",

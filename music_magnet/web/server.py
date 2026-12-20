@@ -34,6 +34,7 @@ from ..youtube import (
     YouTubeError,
     classify_youtube_url,
     find_ffmpeg_exe,
+    find_js_runtimes,
     find_ytdlp_cmd,
 )
 
@@ -347,10 +348,15 @@ def _detect_environment(aimp_custom: str = "") -> dict[str, Any]:
         ffmpeg_info = str(exc)
 
     aimp_exe = find_aimp_exe(aimp_custom or None)
+    js_rts = find_js_runtimes()
     return {
         "version": __version__,
         "ytdlp": {"ok": ytdlp_ok, "path": ytdlp_info},
         "ffmpeg": {"ok": ffmpeg_ok, "path": ffmpeg_info},
+        "js_runtime": {
+            "ok": len(js_rts) > 0,
+            "path": ", ".join(f"{n}:{p}" for n, p in js_rts),
+        },
         "aimp": {"ok": aimp_exe is not None, "path": str(aimp_exe) if aimp_exe else ""},
     }
 

@@ -126,6 +126,27 @@ def find_ffmpeg_exe() -> str:
     raise YouTubeError("ffmpeg executable was not found on PATH.")
 
 
+def find_js_runtimes() -> list[tuple[str, str]]:
+    """Locate installed JS runtimes (deno, node, bun, quickjs) for yt-dlp YouTube JS challenges."""
+    candidates: list[tuple[str, list[str]]] = [
+        ("deno", [str(Path.home() / ".deno" / "bin" / "deno.exe")]),
+        ("node", [r"C:\Program Files\nodejs\node.exe", r"C:\Program Files (x86)\nodejs\node.exe"]),
+        ("bun", [str(Path.home() / ".bun" / "bin" / "bun.exe")]),
+        ("quickjs", []),
+    ]
+    found: list[tuple[str, str]] = []
+    for name, win_fallbacks in candidates:
+        exe = shutil.which(name)
+        if not exe and os.name == "nt":
+            for fb in win_fallbacks:
+                if Path(fb).is_file():
+                    exe = fb
+                    break
+        if exe:
+            found.append((name, exe))
+    return found
+
+
 class YouTubeClient:
     """Thin, reliable wrapper around yt-dlp for catalog discovery and downloads."""
 
@@ -133,6 +154,7 @@ class YouTubeClient:
         self.config = config
         self.base_cmd = find_ytdlp_cmd()
         self.ffmpeg_exe = find_ffmpeg_exe()
+        self.js_runtimes = find_js_runtimes()
         self.session = session or requests.Session()
         self.session.headers.setdefault("User-Agent", config.musicbrainz_user_agent)
         if config.cookies_file and config.cookies_file.exists():
@@ -145,6 +167,10 @@ class YouTubeClient:
 
     def _auth_args(self) -> list[str]:
         args: list[str] = []
+        has_custom_js = any(a == "--js-runtimes" or a.startswith("--js-runtimes=") for a in self.config.extra_ytdlp_args)
+        if not has_custom_js:
+            for rt_name, rt_path in self.js_runtimes:
+                args.extend(["--js-runtimes", f"{rt_name}:{rt_path}"])
         if self.config.cookies_from_browser:
             args.extend(["--cookies-from-browser", self.config.cookies_from_browser])
         if self.config.cookies_file:
@@ -307,7 +333,7 @@ class YouTubeClient:
         """Download best audio stream and transcode to MP3 at configured bitrate."""
         dest_mp3.parent.mkdir(parents=True, exist_ok=True)
         url = f"https://www.youtube.com/watch?v={video_id}"
-        with tempfile.TemporaryDirectory(dir=dest_mp3.parent, prefix=".tmp_audio_") as tmpdir:
+        with tempfile.TemporaryDirectory(prefix="mm_audio_") as tmpdir:
             out_tpl = str(Path(tmpdir) / f"{video_id}.%(ext)s")
             self._run_ytdlp(
                 [
@@ -333,14 +359,14 @@ class YouTubeClient:
                 if not candidates:
                     raise YouTubeError(f"Expected MP3 output missing for {video_id}")
                 produced = candidates[0]
-            produced.replace(dest_mp3)
+            shutil.move(str(produced), str(dest_mp3))
         return dest_mp3
 
     def download_mp4(self, video_id: str, dest_mp4: Path) -> Path:
         """Download best video + audio and remux/merge into MP4."""
         dest_mp4.parent.mkdir(parents=True, exist_ok=True)
         url = f"https://www.youtube.com/watch?v={video_id}"
-        with tempfile.TemporaryDirectory(dir=dest_mp4.parent, prefix=".tmp_video_") as tmpdir:
+        with tempfile.TemporaryDirectory(prefix="mm_video_") as tmpdir:
             out_tpl = str(Path(tmpdir) / f"{video_id}.%(ext)s")
             self._run_ytdlp(
                 [
@@ -365,7 +391,7 @@ class YouTubeClient:
                 if not candidates:
                     raise YouTubeError(f"Expected MP4 output missing for {video_id}")
                 produced = candidates[0]
-            produced.replace(dest_mp4)
+            shutil.move(str(produced), str(dest_mp4))
         return dest_mp4
 
     @staticmethod

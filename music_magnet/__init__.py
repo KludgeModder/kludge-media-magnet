@@ -1,4 +1,4 @@
 """Music Magnet offline catalog archiver and metadata enricher."""
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
