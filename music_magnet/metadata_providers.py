@@ -25,7 +25,7 @@ class ExternalCatalog:
     """Normalized cached index of releases and tracks across iTunes, Deezer, and MusicBrainz."""
 
     fetched_at: str = ""
-    artist_name: str = "Promptgenix"
+    artist_name: str = ""
     artist_ids: dict[str, str] = field(default_factory=dict)
     itunes_albums: list[dict[str, Any]] = field(default_factory=list)
     itunes_tracks: list[dict[str, Any]] = field(default_factory=list)
@@ -53,7 +53,7 @@ class ExternalCatalog:
     def from_dict(cls, data: dict[str, Any]) -> ExternalCatalog:
         return cls(
             fetched_at=data.get("fetched_at", ""),
-            artist_name=data.get("artist_name", "Promptgenix"),
+            artist_name=data.get("artist_name", ""),
             artist_ids=data.get("artist_ids", {}),
             itunes_albums=data.get("itunes_albums", []),
             itunes_tracks=data.get("itunes_tracks", []),

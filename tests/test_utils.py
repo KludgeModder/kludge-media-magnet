@@ -1,6 +1,6 @@
 """Unit tests for filename sanitization, title normalization, and date formatting."""
 
-from promptgenix_archiver.utils import (
+from music_magnet.utils import (
     clean_track_title,
     format_release_date,
     normalize_title,
@@ -10,7 +10,7 @@ from promptgenix_archiver.utils import (
 
 
 def test_sanitize_filename_windows_rules():
-    assert sanitize_filename("Digital Delta: volume seven") == "Digital Delta - volume seven"
+    assert sanitize_filename("Night Sessions: Volume One") == "Night Sessions - Volume One"
     assert sanitize_filename('Bad<Name>:"/\\|?*') == "Bad_Name_ - ______"
     assert sanitize_filename("CON") == "_CON"
     assert sanitize_filename("nul") == "_nul"
@@ -19,21 +19,21 @@ def test_sanitize_filename_windows_rules():
 
 
 def test_clean_track_title_strips_qualifiers():
-    assert clean_track_title("EMERGENCY TONE | Music Video") == "EMERGENCY TONE"
+    assert clean_track_title("SOLAR ECHO | Music Video") == "SOLAR ECHO"
     assert clean_track_title("Track Name (Official Lyric Video)") == "Track Name"
-    assert clean_track_title("〔Nobody Told the Moon〕 promptgenix") == "Nobody Told the Moon promptgenix"
+    assert clean_track_title("〔Moonlight Jam〕 sample artist") == "Moonlight Jam sample artist"
     assert (
-        clean_track_title("〔The Signal Was Their Invitation〕#scifi #blues #funk #music ##newmusic")
-        == "The Signal Was Their Invitation"
+        clean_track_title("〔Signal in the Dark〕#scifi #blues #funk #music ##newmusic")
+        == "Signal in the Dark"
     )
-    assert clean_track_title("Full song & lyrics - The Price of Nothing") == "The Price of Nothing"
+    assert clean_track_title("Full song & lyrics - Midnight Signal") == "Midnight Signal"
 
 
 def test_fuzzy_similarity_handles_minor_typos():
     assert normalize_title("Nobody's Keeping Score") == "nobodys keeping score"
-    assert title_similarity("Experation Unknown", "Expiration Unknown") >= 0.88
+    assert title_similarity("Midnite Signal", "Midnight Signal") >= 0.85
     assert title_similarity("Something Wrong Upstrairs", "Something Wrong Upstairs") >= 0.90
-    assert title_similarity("Completely Different Song", "Expiration Unknown") < 0.50
+    assert title_similarity("Completely Different Song", "Midnight Signal") < 0.50
 
 
 def test_format_release_date():

@@ -7,9 +7,9 @@ import pytest
 from mutagen.id3 import ID3, PictureType
 from PIL import Image
 
-from promptgenix_archiver.lyrics import LyricsResult
-from promptgenix_archiver.tagging import POPM_EMAIL, compute_ratings, tag_mp3
-from promptgenix_archiver.youtube import YouTubeError, find_ffmpeg_exe
+from music_magnet.lyrics import LyricsResult
+from music_magnet.tagging import POPM_EMAIL, compute_ratings, tag_mp3
+from music_magnet.youtube import YouTubeError, find_ffmpeg_exe
 
 
 def test_compute_ratings():
@@ -65,10 +65,10 @@ def test_tag_mp3_roundtrip(tmp_path):
     )
 
     meta = {
-        "title": "The Price of Nothing",
-        "artist": "Promptgenix",
-        "album_artist": "Promptgenix",
-        "album": "Digital Delta: volume seven",
+        "title": "Sample Track",
+        "artist": "Sample Artist",
+        "album_artist": "Sample Artist",
+        "album": "Night Sessions: Volume One",
         "track_number": 1,
         "track_count": 10,
         "disc_number": 1,
@@ -76,12 +76,12 @@ def test_tag_mp3_roundtrip(tmp_path):
         "release_date": "2026-10-23",
         "upload_date": "2026-10-13",
         "genre": "Blues",
-        "youtube_id": "LU8Vope15oo",
-        "youtube_url": "https://www.youtube.com/watch?v=LU8Vope15oo",
+        "youtube_id": "dQw4w9WgXcQ",
+        "youtube_url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         "youtube_playlist_id": "OLAK5uy_test",
-        "channel_url": "https://www.youtube.com/channel/UCVohDTn3JHRDlM3YDPCDm_Q",
+        "channel_url": "https://www.youtube.com/@SampleArtist",
         "identifiers": {
-            "isrc": "QZMEN2611580",
+            "isrc": "USXXX2611580",
             "upc": "825353754277",
             "mb_recording_id": "rec-123",
             "itunes_track_id": "999",
@@ -93,10 +93,10 @@ def test_tag_mp3_roundtrip(tmp_path):
     tag_mp3(mp3_path, meta, song_art_path=song_art, album_art_path=album_art, lyrics=lyrics)
 
     tags = ID3(str(mp3_path))
-    assert str(tags["TIT2"]) == "The Price of Nothing"
-    assert str(tags["TALB"]) == "Digital Delta: volume seven"
+    assert str(tags["TIT2"]) == "Sample Track"
+    assert str(tags["TALB"]) == "Night Sessions: Volume One"
     assert str(tags["TRCK"]) == "1/10"
-    assert str(tags["TSRC"]) == "QZMEN2611580"
+    assert str(tags["TSRC"]) == "USXXX2611580"
     popm = tags.getall("POPM")[0]
     assert popm.email == POPM_EMAIL
     assert popm.rating == 128
@@ -112,7 +112,7 @@ def test_tag_mp3_roundtrip(tmp_path):
     assert {a.type for a in apics} == {PictureType.COVER_FRONT, PictureType.MEDIA}
 
     txxx = {f.desc: f.text[0] for f in tags.getall("TXXX")}
-    assert txxx["YOUTUBE_ID"] == "LU8Vope15oo"
+    assert txxx["YOUTUBE_ID"] == "dQw4w9WgXcQ"
     assert txxx["UPC"] == "825353754277"
     assert txxx["USER_LIKED"] == "True"
     assert txxx["LYRICS_SOURCE"] == "youtube_auto_captions"

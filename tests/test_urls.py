@@ -1,12 +1,15 @@
-"""Tests for generic YouTube playlist and artist/channel URL classification and discovery."""
+"""Tests for generic YouTube playlist, video, and artist/channel URL classification and CLI."""
 
 import json
 import subprocess
 
-from promptgenix_archiver.catalog import CatalogSyncRunner
-from promptgenix_archiver.config import SyncConfig
-from promptgenix_archiver.metadata_providers import ExternalCatalog, ExternalMetadataProvider
-from promptgenix_archiver.youtube import YouTubeClient, classify_youtube_url
+import pytest
+
+from music_magnet.catalog import CatalogSyncRunner
+from music_magnet.cli import main as cli_main
+from music_magnet.config import SyncConfig
+from music_magnet.metadata_providers import ExternalCatalog, ExternalMetadataProvider
+from music_magnet.youtube import YouTubeClient, classify_youtube_url
 
 
 def test_classify_youtube_url_playlists_and_channels():
@@ -33,6 +36,18 @@ def test_classify_youtube_url_playlists_and_channels():
     assert classify_youtube_url("youtube.com/c/CustomArtist/playlists") == (
         "channel",
         "https://youtube.com/c/CustomArtist",
+    )
+    assert classify_youtube_url("https://www.youtube.com/watch?v=abc123XYZ") == (
+        "video",
+        "https://www.youtube.com/watch?v=abc123XYZ",
+    )
+    assert classify_youtube_url("https://youtu.be/abc123XYZ?si=foo") == (
+        "video",
+        "https://www.youtube.com/watch?v=abc123XYZ",
+    )
+    assert classify_youtube_url("https://www.youtube.com/shorts/short99") == (
+        "video",
+        "https://www.youtube.com/shorts/short99",
     )
 
 
@@ -92,6 +107,25 @@ def test_fetch_channel_tabs_for_playlist_and_channel(monkeypatch):
     assert data_ch["source_type"] == "channel"
     assert data_ch["detected_artist"] == "SomeArtist"
     assert [r["id"] for r in data_ch["releases"]] == ["OLAK_1", "PL_EXTRA"]
+
+    # Single video URL
+    def fake_run_video(self, args, allow_failure=False):
+        payload = {"id": "solo1", "title": "Solo Track", "duration": 210, "channel": "Solo Artist - Topic"}
+        return subprocess.CompletedProcess(args=args, returncode=0, stdout=json.dumps(payload), stderr="")
+
+    monkeypatch.setattr(YouTubeClient, "_run_ytdlp", fake_run_video)
+    cfg_vid = SyncConfig(channel_url="https://www.youtube.com/watch?v=solo1")
+    yt_vid = YouTubeClient(cfg_vid)
+    data_vid = yt_vid.fetch_channel_tabs()
+    assert data_vid["source_type"] == "video"
+    assert data_vid["detected_artist"] == "Solo Artist"
+    assert [v["id"] for v in data_vid["videos"]] == ["solo1"]
+
+
+def test_cli_requires_url():
+    with pytest.raises(SystemExit) as exc:
+        cli_main([])
+    assert exc.value.code == 2
 
 
 def test_auto_artist_and_auto_output_dir_resolution(tmp_path):

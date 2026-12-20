@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import csv
 import logging
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import requests
 
+from .aimp import export_m3u8_playlists
 from .config import SyncConfig
 from .lyrics import LyricsResult, parse_lrc, resolve_lyrics
 from .metadata_providers import ExternalMetadataProvider
@@ -26,7 +28,7 @@ from .utils import (
 )
 from .youtube import YouTubeClient
 
-logger = logging.getLogger("promptgenix_archiver")
+logger = logging.getLogger("music_magnet")
 
 
 @dataclass(slots=True)
@@ -445,14 +447,53 @@ class CatalogSyncRunner:
         yt_client: YouTubeClient,
         ext_provider: ExternalMetadataProvider,
         session: requests.Session | None = None,
+        progress_callback: Callable[[dict[str, Any]], None] | None = None,
+        cancel_event: threading.Event | None = None,
     ) -> None:
         self.config = config
         self.yt = yt_client
         self.ext = ext_provider
         self.session = session or yt_client.session
+        self.progress_callback = progress_callback
+        self.cancel_event = cancel_event
         self._yt_info_cache: dict[str, dict[str, Any]] = {}
         self._lyrics_cache: dict[str, LyricsResult] = {}
         self._captions_rate_limited: bool = False
+        self._total_work_items: int = 0
+        self._done_work_items: int = 0
+
+    def _is_cancelled(self) -> bool:
+        return bool(self.cancel_event and self.cancel_event.is_set())
+
+    def _emit_progress(
+        self,
+        phase: str,
+        message: str,
+        *,
+        current: int | None = None,
+        total: int | None = None,
+        item_title: str | None = None,
+        kind: str | None = None,
+    ) -> None:
+        if not self.progress_callback:
+            return
+        cur = self._done_work_items if current is None else current
+        tot = self._total_work_items if total is None else total
+        pct = round((cur / tot) * 100, 1) if tot > 0 else 0.0
+        try:
+            self.progress_callback(
+                {
+                    "phase": phase,
+                    "message": message,
+                    "current": cur,
+                    "total": tot,
+                    "percent": min(100.0, max(0.0, pct)),
+                    "item_title": item_title,
+                    "kind": kind,
+                }
+            )
+        except Exception:
+            pass
 
     def _resolve_cached_lyrics(
         self,
@@ -803,10 +844,18 @@ class CatalogSyncRunner:
 
         track_records: list[dict[str, Any]] = []
         for idx, tr in enumerate(album.tracks, start=1):
+            if self._is_cancelled():
+                break
             if remaining_limit is not None and remaining_limit <= 0:
                 break
             try:
                 logger.info("Release '%s' [%d/%d]: %s", album.title, idx, len(album.tracks), tr.title)
+                self._emit_progress(
+                    "syncing",
+                    f"Release '{album.title}' [{idx}/{len(album.tracks)}]: {tr.title}",
+                    item_title=tr.title,
+                    kind="release_track",
+                )
                 rec = self._sync_audio_track(tr, existing_audio_map, liked_ids)
                 track_records.append(rec)
             except Exception as exc:
@@ -820,6 +869,8 @@ class CatalogSyncRunner:
                         "error": str(exc),
                     }
                 )
+            self._done_work_items += 1
+            self._emit_progress("syncing", f"Finished {tr.title}", item_title=tr.title, kind="release_track")
             if remaining_limit is not None:
                 remaining_limit -= 1
 
@@ -857,6 +908,7 @@ class CatalogSyncRunner:
     def run(self) -> dict[str, Any]:
         """Discover channel/playlist & external metadata, execute sync plan, and write catalog exports."""
         logger.info("Fetching YouTube catalog from %s ...", self.config.channel_url)
+        self._emit_progress("discovering", f"Inspecting YouTube source: {self.config.channel_url}", current=0, total=0)
         channel_data = self.yt.fetch_channel_tabs()
 
         if self.config.auto_artist_name:
@@ -876,6 +928,7 @@ class CatalogSyncRunner:
             logger.info("Resolved output directory: %s", self.config.output_dir)
 
         logger.info("Loading external music databases (iTunes, Deezer, MusicBrainz)...")
+        self._emit_progress("metadata", "Loading external music databases (iTunes, Deezer, MusicBrainz)...", current=0, total=0)
         self.ext.load_or_refresh()
 
         plan = build_sync_plan(self.config, channel_data, self.ext)
@@ -892,12 +945,28 @@ class CatalogSyncRunner:
         if self.config.dry_run:
             return {
                 "dry_run": True,
+                "source_type": channel_data.get("source_type") or "channel",
+                "detected_artist": self.config.artist_name or channel_data.get("detected_artist") or "",
+                "source_title": channel_data.get("source_title") or self.config.artist_name or "",
+                "output_dir": str(self.config.output_dir),
                 "releases": len(plan.albums),
                 "release_tracks": total_release_tracks,
                 "singles": len(plan.singles),
                 "videos": len(plan.videos),
                 "shorts": len(plan.shorts),
             }
+
+        planned_total = (
+            (total_release_tracks if self.config.download_releases else 0)
+            + (len(plan.singles) if self.config.download_singles else 0)
+            + (len(plan.videos) if self.config.download_videos else 0)
+            + (len(plan.shorts) if self.config.download_shorts else 0)
+        )
+        if self.config.limit is not None:
+            planned_total = min(planned_total, self.config.limit)
+        self._total_work_items = planned_total
+        self._done_work_items = 0
+        self._emit_progress("syncing", f"Starting sync ({planned_total} items)", current=0, total=planned_total)
 
         self.config.output_dir.mkdir(parents=True, exist_ok=True)
         prev_catalog = read_json(self.config.catalog_json_path, {})
@@ -915,6 +984,8 @@ class CatalogSyncRunner:
 
         if self.config.download_releases:
             for a_idx, album in enumerate(plan.albums, start=1):
+                if self._is_cancelled():
+                    break
                 if remaining is not None and remaining <= 0:
                     break
                 logger.info("Syncing release [%d/%d]: %s", a_idx, len(plan.albums), album.title)
@@ -925,13 +996,16 @@ class CatalogSyncRunner:
                 all_items.extend(tr_recs)
             self.ext.save_cache()
 
-        if self.config.download_singles:
+        if self.config.download_singles and not self._is_cancelled():
             self.config.singles_dir.mkdir(parents=True, exist_ok=True)
             for s_idx, single in enumerate(plan.singles, start=1):
+                if self._is_cancelled():
+                    break
                 if remaining is not None and remaining <= 0:
                     break
                 try:
                     logger.info("Syncing single [%d/%d]: %s", s_idx, len(plan.singles), single.title)
+                    self._emit_progress("syncing", f"Single [{s_idx}/{len(plan.singles)}]: {single.title}", item_title=single.title, kind="single")
                     all_items.append(self._sync_audio_track(single, existing_audio_map, plan.liked_ids))
                 except Exception as exc:
                     logger.warning("Failed single %s (%s): %s", single.title, single.youtube_id, exc)
@@ -943,17 +1017,22 @@ class CatalogSyncRunner:
                             "error": str(exc),
                         }
                     )
+                self._done_work_items += 1
+                self._emit_progress("syncing", f"Finished {single.title}", item_title=single.title, kind="single")
                 if remaining is not None:
                     remaining -= 1
             self.ext.save_cache()
 
-        if self.config.download_videos:
+        if self.config.download_videos and not self._is_cancelled():
             self.config.videos_dir.mkdir(parents=True, exist_ok=True)
             for v_idx, vid in enumerate(plan.videos, start=1):
+                if self._is_cancelled():
+                    break
                 if remaining is not None and remaining <= 0:
                     break
                 try:
                     logger.info("Syncing video [%d/%d]: %s", v_idx, len(plan.videos), vid.title)
+                    self._emit_progress("syncing", f"Video [{v_idx}/{len(plan.videos)}]: {vid.title}", item_title=vid.title, kind="video")
                     all_items.append(self._sync_video_item(vid, plan.liked_ids))
                 except Exception as exc:
                     logger.warning("Failed video %s (%s): %s", vid.title, vid.youtube_id, exc)
@@ -965,16 +1044,21 @@ class CatalogSyncRunner:
                             "error": str(exc),
                         }
                     )
+                self._done_work_items += 1
+                self._emit_progress("syncing", f"Finished {vid.title}", item_title=vid.title, kind="video")
                 if remaining is not None:
                     remaining -= 1
 
-        if self.config.download_shorts:
+        if self.config.download_shorts and not self._is_cancelled():
             self.config.shorts_dir.mkdir(parents=True, exist_ok=True)
             for sh_idx, sh in enumerate(plan.shorts, start=1):
+                if self._is_cancelled():
+                    break
                 if remaining is not None and remaining <= 0:
                     break
                 try:
                     logger.info("Syncing short [%d/%d]: %s", sh_idx, len(plan.shorts), sh.title)
+                    self._emit_progress("syncing", f"Short [{sh_idx}/{len(plan.shorts)}]: {sh.title}", item_title=sh.title, kind="short")
                     all_items.append(self._sync_video_item(sh, plan.liked_ids))
                 except Exception as exc:
                     logger.warning("Failed short %s (%s): %s", sh.title, sh.youtube_id, exc)
@@ -986,10 +1070,13 @@ class CatalogSyncRunner:
                             "error": str(exc),
                         }
                     )
+                self._done_work_items += 1
+                self._emit_progress("syncing", f"Finished {sh.title}", item_title=sh.title, kind="short")
                 if remaining is not None:
                     remaining -= 1
 
-        if self.config.limit is not None and prev_catalog.get("items"):
+        cancelled = self._is_cancelled()
+        if (self.config.limit is not None or cancelled) and prev_catalog.get("items"):
             seen_keys = {(i.get("kind"), i.get("youtube_id")) for i in all_items}
             for old_item in prev_catalog.get("items") or []:
                 key = (old_item.get("kind"), old_item.get("youtube_id"))
@@ -1003,6 +1090,7 @@ class CatalogSyncRunner:
             "output_dir": str(self.config.output_dir),
             "artist": self.config.artist_name,
             "artist_ids": self.ext.catalog.artist_ids,
+            "cancelled": cancelled,
             "summary": {
                 "releases": len(album_records),
                 "release_tracks": sum(1 for i in all_items if i.get("kind") == "release_track"),
@@ -1017,7 +1105,13 @@ class CatalogSyncRunner:
         }
         atomic_write_json(self.config.catalog_json_path, catalog_payload)
         self._write_catalog_csv(all_items)
+        playlists = export_m3u8_playlists(self.config.output_dir, catalog_payload)
+        catalog_payload["playlists"] = [str(p) for p in playlists]
         self.ext.save_cache()
+        self._emit_progress(
+            "cancelled" if cancelled else "complete",
+            "Sync stopped by user." if cancelled else "Sync complete!",
+        )
         return catalog_payload
 
     def _write_catalog_csv(self, items: list[dict[str, Any]]) -> None:

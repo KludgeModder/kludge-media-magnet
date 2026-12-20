@@ -1,4 +1,4 @@
-"""yt-dlp and ffmpeg wrapper for inspecting and downloading Promptgenix YouTube content."""
+"""yt-dlp and ffmpeg wrapper for inspecting and downloading YouTube content for Music Magnet."""
 
 from __future__ import annotations
 
@@ -34,10 +34,10 @@ _CHANNEL_TAB_SUFFIXES = (
 
 
 def classify_youtube_url(url: str) -> tuple[str, str]:
-    """Classify a YouTube URL as ('playlist', normalized_url) or ('channel', base_url)."""
+    """Classify a YouTube URL as ('playlist', url), ('video', url), or ('channel', base_url)."""
     raw = (url or "").strip()
     if not raw:
-        raise YouTubeError("A YouTube channel or playlist URL is required.")
+        raise YouTubeError("A YouTube channel, playlist, or video URL is required.")
 
     parsed = urlparse(raw)
     if not parsed.scheme:
@@ -52,6 +52,17 @@ def classify_youtube_url(url: str) -> tuple[str, str]:
     list_ids = qs.get("list")
     if list_ids and list_ids[0]:
         return "playlist", f"https://www.youtube.com/playlist?list={list_ids[0]}"
+
+    # Single video / short URLs (watch?v=..., youtu.be/<id>, /shorts/<id>)
+    video_ids = qs.get("v")
+    if video_ids and video_ids[0]:
+        return "video", f"https://www.youtube.com/watch?v={video_ids[0]}"
+    if host in {"youtu.be", "www.youtu.be"} and path.lstrip("/"):
+        vid = path.lstrip("/").split("/")[0]
+        return "video", f"https://www.youtube.com/watch?v={vid}"
+    shorts_match = re.match(r"^/shorts/([^/]+)$", path, flags=re.IGNORECASE)
+    if shorts_match:
+        return "video", f"https://www.youtube.com/shorts/{shorts_match.group(1)}"
 
     # Normalize music.youtube.com channel URLs to www.youtube.com for consistent tab support
     if "music.youtube.com" in host:
@@ -220,6 +231,29 @@ class YouTubeClient:
                 "releases": [pl_data] if pl_data else [],
                 "videos": entries,
                 "shorts": [],
+                "liked_ids": liked_ids,
+            }
+
+        if source_type == "video":
+            vid_data = self.fetch_flat_playlist(normalized_url, allow_failure=False)
+            detected_artist = _strip_topic_suffix(
+                vid_data.get("artist") or vid_data.get("channel") or vid_data.get("uploader")
+            )
+            entry = {
+                "id": vid_data.get("id"),
+                "title": vid_data.get("title"),
+                "duration": vid_data.get("duration"),
+                "channel": vid_data.get("channel") or vid_data.get("uploader"),
+            }
+            is_short = "/shorts/" in normalized_url.lower()
+            return {
+                "source_type": "video",
+                "channel_url": normalized_url,
+                "detected_artist": detected_artist,
+                "source_title": detected_artist or vid_data.get("title"),
+                "releases": [],
+                "videos": [] if is_short else ([entry] if entry.get("id") else []),
+                "shorts": [entry] if (is_short and entry.get("id")) else [],
                 "liked_ids": liked_ids,
             }
 

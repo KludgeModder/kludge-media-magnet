@@ -1,4 +1,4 @@
-"""Command-line interface for Promptgenix Archiver."""
+"""Command-line interface for Music Magnet."""
 
 from __future__ import annotations
 
@@ -8,36 +8,32 @@ import sys
 from pathlib import Path
 
 from .catalog import CatalogSyncRunner
-from .config import DEFAULT_ARTIST_NAME, DEFAULT_CHANNEL_URL, DEFAULT_OUTPUT_DIR, SyncConfig
+from .config import SyncConfig
 from .metadata_providers import ExternalMetadataProvider
 from .youtube import YouTubeClient, YouTubeError
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="promptgenix-sync",
+        prog="music-magnet",
         description=(
-            "Incrementally archive any YouTube playlist or artist/channel home page "
-            "(Releases, Playlists, Singles, Videos, Shorts, Artwork, Lyrics, "
-            "Engagement Ratings, and External Identifiers). Defaults to Promptgenix."
+            "Music Magnet — incrementally archive any YouTube channel/artist page, "
+            "playlist, or video (Releases, Playlists, Singles, Videos, Shorts, Artwork, "
+            "Lyrics, Engagement Ratings, and External Identifiers)."
         ),
     )
     parser.add_argument(
         "url",
         nargs="?",
         default=None,
-        help=(
-            "YouTube playlist URL or artist/channel home page URL "
-            f"(default: {DEFAULT_CHANNEL_URL})"
-        ),
+        help="YouTube channel/artist, playlist, or video URL",
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
         default=None,
         help=(
-            f"Local destination folder (default: {DEFAULT_OUTPUT_DIR} for Promptgenix, "
-            "or D:\\<Artist/Playlist> for other URLs)"
+            "Local destination folder (default: <current directory>/<Artist or Playlist>)"
         ),
     )
     parser.add_argument(
@@ -45,15 +41,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--channel-url",
         dest="channel_url",
         default=None,
-        help="YouTube playlist or channel URL (alternative to positional url)",
+        help="YouTube channel, playlist, or video URL (alternative to positional url)",
     )
     parser.add_argument(
         "--artist-name",
         default=None,
-        help=(
-            f"Artist name for external DB lookup & ID3 tags "
-            f"(default: {DEFAULT_ARTIST_NAME} for Promptgenix, or auto-detected)"
-        ),
+        help="Artist name for external DB lookup & ID3 tags (auto-detected when omitted)",
     )
     parser.add_argument(
         "--audio-bitrate",
@@ -125,29 +118,21 @@ def main(argv: list[str] | None = None) -> int:
         datefmt="%H:%M:%S",
     )
 
-    raw_url = args.url or args.channel_url
-    is_default_source = raw_url is None or raw_url.rstrip("/") == DEFAULT_CHANNEL_URL.rstrip("/")
-    effective_url = raw_url or DEFAULT_CHANNEL_URL
+    raw_url = (args.url or args.channel_url or "").strip()
+    if not raw_url:
+        parser.error("A YouTube URL is required (provide a positional URL or --url).")
 
-    if is_default_source:
-        output_dir = args.output_dir or DEFAULT_OUTPUT_DIR
-        artist_name = args.artist_name or DEFAULT_ARTIST_NAME
+    auto_artist_name = args.artist_name is None
+    artist_name = args.artist_name or ""
+    if args.output_dir is not None:
+        output_dir = args.output_dir
         auto_output_dir = False
-        auto_artist_name = False
     else:
-        auto_artist_name = args.artist_name is None
-        artist_name = args.artist_name or ""
-        if args.output_dir is not None:
-            output_dir = args.output_dir
-            auto_output_dir = False
-        else:
-            output_dir = (
-                DEFAULT_OUTPUT_DIR.parent if DEFAULT_OUTPUT_DIR.parent.exists() else Path.cwd()
-            )
-            auto_output_dir = True
+        output_dir = Path.cwd()
+        auto_output_dir = True
 
     config = SyncConfig(
-        channel_url=effective_url,
+        channel_url=raw_url,
         output_dir=output_dir,
         artist_name=artist_name,
         auto_output_dir=auto_output_dir,

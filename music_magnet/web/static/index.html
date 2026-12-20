@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="aimp">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Music Magnet</title>
+  <link rel="icon" href="/assets/music_magnet.svg" type="image/svg+xml" />
+  <link rel="alternate icon" href="/favicon.ico" />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <img src="/assets/music_magnet.svg" alt="Music Magnet" class="brand-icon" />
+        <div class="brand-text">
+          <span class="brand-title">MUSIC <span class="brand-accent">MAGNET</span></span>
+          <span class="brand-sub">YouTube Catalog Archiver &amp; AIMP Bridge</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" role="tablist">
+        <button class="nav-tab active" data-tab="sync" role="tab" aria-selected="true">Grab &amp; Sync</button>
+        <button class="nav-tab" data-tab="library" role="tab" aria-selected="false">Library &amp; AIMP</button>
+      </nav>
+
+      <div class="topbar-right">
+        <div class="env-pills" id="envPills">
+          <span class="pill" id="pillYtdlp" title="Checking yt-dlp...">yt-dlp</span>
+          <span class="pill" id="pillFfmpeg" title="Checking ffmpeg...">FFmpeg</span>
+          <span class="pill" id="pillAimp" title="Checking AIMP...">AIMP</span>
+        </div>
+
+        <div class="theme-switcher" role="group" aria-label="Theme">
+          <button class="theme-btn active" data-theme-choice="aimp" title="AIMP Studio Theme">AIMP</button>
+          <button class="theme-btn" data-theme-choice="win11-dark" title="Windows 11 Dark Theme">Win 11 Dark</button>
+          <button class="theme-btn" data-theme-choice="win11-light" title="Windows 11 Light Theme">Win 11 Light</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-content">
+      <!-- TAB 1: GRAB & SYNC -->
+      <section class="tab-panel active" id="panel-sync">
+        <div class="sync-grid">
+          <!-- Left Column: Inputs & Controls -->
+          <div class="col-left">
+            <!-- Source Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2>YouTube Source</h2>
+                <span class="source-badge hidden" id="sourceBadge">Channel</span>
+              </div>
+              <div class="card-body">
+                <label class="field-label" for="inputUrl">Channel / Artist Page, Playlist, or Video URL</label>
+                <div class="input-row">
+                  <input
+                    id="inputUrl"
+                    type="text"
+                    placeholder="https://www.youtube.com/@Artist  or  playlist?list=...  or  watch?v=..."
+                    autocomplete="off"
+                  />
+                  <button class="btn btn-secondary" id="btnPreview" type="button">Preview</button>
+                </div>
+
+                <div class="field-inline">
+                  <div class="field-grow">
+                    <label class="field-label" for="inputArtist">Artist / Label Override <span class="muted">(optional — auto-detected)</span></label>
+                    <input id="inputArtist" type="text" placeholder="Leave blank to auto-detect from YouTube" />
+                  </div>
+                </div>
+
+                <!-- Dry Run Preview Result -->
+                <div class="preview-box hidden" id="previewBox">
+                  <div class="preview-head">
+                    <div>
+                      <strong id="previewTitle">—</strong>
+                      <div class="muted small" id="previewDest">—</div>
+                    </div>
+                    <span class="tag" id="previewType">channel</span>
+                  </div>
+                  <div class="stat-strip">
+                    <div class="stat-chip"><span class="stat-num" id="prevReleases">0</span><span class="stat-lbl">Releases</span></div>
+                    <div class="stat-chip"><span class="stat-num" id="prevTracks">0</span><span class="stat-lbl">Tracks</span></div>
+                    <div class="stat-chip"><span class="stat-num" id="prevSingles">0</span><span class="stat-lbl">Singles</span></div>
+                    <div class="stat-chip"><span class="stat-num" id="prevVideos">0</span><span class="stat-lbl">Videos</span></div>
+                    <div class="stat-chip"><span class="stat-num" id="prevShorts">0</span><span class="stat-lbl">Shorts</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Destination & Cookies Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Destination &amp; Cookies</h2>
+              </div>
+              <div class="card-body">
+                <label class="field-label" for="inputOutputDir">Destination Folder</label>
+                <div class="input-row">
+                  <input id="inputOutputDir" type="text" placeholder="C:\Users\you\Music" />
+                  <button class="btn btn-secondary" id="btnBrowseOutput" type="button">Browse…</button>
+                  <button class="btn btn-ghost" id="btnOpenOutput" type="button" title="Open in Explorer">Open</button>
+                </div>
+                <label class="checkbox-row">
+                  <input id="chkAutoSubfolder" type="checkbox" checked />
+                  <span>Auto-create subfolder for detected Artist / Playlist name</span>
+                </label>
+
+                <div class="divider"></div>
+
+                <label class="field-label">YouTube Cookies <span class="muted">(for Premium audio &amp; liked tracks)</span></label>
+                <div class="segmented" id="cookiesModeGroup">
+                  <button type="button" class="seg-btn active" data-cookies-mode="none">None</button>
+                  <button type="button" class="seg-btn" data-cookies-mode="file">cookies.txt File</button>
+                  <button type="button" class="seg-btn" data-cookies-mode="browser">From Browser</button>
+                </div>
+
+                <div class="cookies-panel hidden" id="cookiesFilePanel">
+                  <div class="input-row">
+                    <input id="inputCookiesFile" type="text" placeholder="Path to exported cookies.txt" />
+                    <button class="btn btn-secondary" id="btnBrowseCookies" type="button">Browse…</button>
+                  </div>
+                  <div class="cookie-status muted small" id="cookieStatus"></div>
+                  <details class="help-tip">
+                    <summary>Tip: Exporting Chrome cookies on Windows</summary>
+                    <p>Chrome 127+ encrypts cookies directly on disk. Install <strong>Get cookies.txt LOCALLY</strong>, enable it in Incognito, sign in to YouTube in an Incognito window, export <code>cookies.txt</code>, and close Incognito without signing out.</p>
+                  </details>
+                </div>
+
+                <div class="cookies-panel hidden" id="cookiesBrowserPanel">
+                  <label class="field-label" for="selectCookiesBrowser">Browser Profile</label>
+                  <select id="selectCookiesBrowser">
+                    <option value="firefox">Firefox (recommended on Windows)</option>
+                    <option value="brave">Brave</option>
+                    <option value="edge">Microsoft Edge</option>
+                    <option value="chrome">Google Chrome</option>
+                    <option value="opera">Opera</option>
+                    <option value="vivaldi">Vivaldi</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Content Selection Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Content &amp; Format</h2>
+              </div>
+              <div class="card-body">
+                <label class="field-label">What to Download</label>
+                <div class="preset-grid" id="contentPresetGroup">
+                  <button type="button" class="preset-btn active" data-preset="everything">
+                    <span class="preset-title">Everything</span>
+                    <span class="preset-sub">All MP3 + MP4</span>
+                  </button>
+                  <button type="button" class="preset-btn" data-preset="audio">
+                    <span class="preset-title">All Audio</span>
+                    <span class="preset-sub">MP3s only</span>
+                  </button>
+                  <button type="button" class="preset-btn" data-preset="video">
+                    <span class="preset-title">All Video</span>
+                    <span class="preset-sub">MP4s only</span>
+                  </button>
+                  <button type="button" class="preset-btn" data-preset="custom">
+                    <span class="preset-title">Custom</span>
+                    <span class="preset-sub">Pick types</span>
+                  </button>
+                </div>
+
+                <div class="toggle-grid">
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="chkReleases" checked />
+                    <span>Releases (MP3)</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="chkSingles" checked />
+                    <span>Singles (MP3)</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="chkVideos" checked />
+                    <span>Videos (MP4)</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="chkShorts" checked />
+                    <span>Shorts (MP4)</span>
+                  </label>
+                  <label class="toggle-chip">
+                    <input type="checkbox" id="chkShortsAudio" />
+                    <span>Shorts Audio (MP3)</span>
+                  </label>
+                </div>
+
+                <div class="field-inline">
+                  <div class="field-half">
+                    <label class="field-label" for="selectBitrate">MP3 Bitrate</label>
+                    <select id="selectBitrate">
+                      <option value="320K" selected>320 kbps (Best)</option>
+                      <option value="256K">256 kbps</option>
+                      <option value="192K">192 kbps</option>
+                      <option value="128K">128 kbps</option>
+                    </select>
+                  </div>
+                  <div class="field-half">
+                    <label class="field-label" for="inputLimit">Item Limit <span class="muted">(optional)</span></label>
+                    <input id="inputLimit" type="number" min="1" placeholder="All items" />
+                  </div>
+                </div>
+
+                <details class="advanced-section">
+                  <summary>Advanced Sync &amp; Enrichment Options</summary>
+                  <div class="advanced-body">
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="chkAssignExternal" checked />
+                      <span>Assign missing albums via iTunes, Deezer &amp; MusicBrainz</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="chkRefreshMeta" />
+                      <span>Refresh metadata, ratings, lyrics &amp; re-tag existing MP3s</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="chkRefreshExt" />
+                      <span>Force refresh cached external database lookups</span>
+                    </label>
+                    <label class="checkbox-row">
+                      <input type="checkbox" id="chkForceRedownload" />
+                      <span>Force re-download existing MP3/MP4 files</span>
+                    </label>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Column: AIMP Integration + Run & Live Console -->
+          <div class="col-right">
+            <!-- AIMP Link Card -->
+            <div class="card aimp-card">
+              <div class="card-header">
+                <div class="header-with-dot">
+                  <span class="status-dot" id="aimpDot"></span>
+                  <h2>AIMP Player Link</h2>
+                </div>
+                <div class="header-actions">
+                  <button class="btn btn-sm btn-secondary" id="btnLaunchAimp" type="button">Launch AIMP</button>
+                </div>
+              </div>
+              <div class="card-body">
+                <label class="field-label" for="inputAimpPath">AIMP Executable</label>
+                <div class="input-row">
+                  <input id="inputAimpPath" type="text" placeholder="C:\Program Files (x86)\AIMP\AIMP.exe" />
+                  <button class="btn btn-secondary" id="btnBrowseAimp" type="button">Browse…</button>
+                </div>
+
+                <div class="aimp-auto-row">
+                  <label class="checkbox-row">
+                    <input type="checkbox" id="chkAimpAutoSend" checked />
+                    <span>Auto-send synced audio (.m3u8) to AIMP when finished</span>
+                  </label>
+                  <select id="selectAimpMode" aria-label="AIMP send mode">
+                    <option value="insert">Add to Playlist (/INSERT)</option>
+                    <option value="add_play">Add &amp; Play (/ADD_PLAY)</option>
+                    <option value="open">Open Playlist (/FILE)</option>
+                  </select>
+                </div>
+
+                <div class="btn-row">
+                  <button class="btn btn-secondary" id="btnSendAimpQueue" type="button">Queue Folder in AIMP</button>
+                  <button class="btn btn-secondary" id="btnSendAimpPlay" type="button">Play Folder in AIMP</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action & Progress Card -->
+            <div class="card">
+              <div class="card-header">
+                <h2>Sync Engine</h2>
+                <span class="phase-tag" id="phaseTag">IDLE</span>
+              </div>
+              <div class="card-body">
+                <div class="primary-actions">
+                  <button class="btn btn-primary btn-lg" id="btnStartSync" type="button">
+                    <span class="btn-icon">▶</span> Start Sync
+                  </button>
+                  <button class="btn btn-danger btn-lg hidden" id="btnStopSync" type="button">
+                    <span class="btn-icon">■</span> Stop
+                  </button>
+                </div>
+
+                <div class="progress-block">
+                  <div class="progress-meta">
+                    <span id="progressMessage">Ready to grab audio and video from YouTube.</span>
+                    <span class="progress-nums" id="progressNums">0%</span>
+                  </div>
+                  <div class="progress-track">
+                    <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+                  </div>
+                </div>
+
+                <div class="stat-strip hidden" id="resultStrip">
+                  <div class="stat-chip"><span class="stat-num" id="resReleases">0</span><span class="stat-lbl">Releases</span></div>
+                  <div class="stat-chip"><span class="stat-num" id="resTracks">0</span><span class="stat-lbl">Tracks</span></div>
+                  <div class="stat-chip"><span class="stat-num" id="resSingles">0</span><span class="stat-lbl">Singles</span></div>
+                  <div class="stat-chip"><span class="stat-num" id="resVideos">0</span><span class="stat-lbl">Videos</span></div>
+                  <div class="stat-chip"><span class="stat-num" id="resShorts">0</span><span class="stat-lbl">Shorts</span></div>
+                  <div class="stat-chip"><span class="stat-num" id="resErrors">0</span><span class="stat-lbl">Errors</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Live Console Card -->
+            <div class="card console-card">
+              <div class="card-header">
+                <h2>Live Output Log</h2>
+                <button class="btn btn-sm btn-ghost" id="btnClearLogs" type="button">Clear</button>
+              </div>
+              <div class="console-body" id="consoleLog">
+                <div class="log-line muted">Waiting for sync command...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LIBRARY & AIMP -->
+      <section class="tab-panel" id="panel-library">
+        <div class="library-grid">
+          <aside class="card library-sidebar">
+            <div class="card-header">
+              <h2>Recent Archives</h2>
+              <button class="btn btn-sm btn-secondary" id="btnBrowseCatalog" type="button">Open…</button>
+            </div>
+            <div class="recent-list" id="recentList">
+              <div class="empty-state">No archives synced yet. Run a sync or click Open… to load an existing folder with <code>catalog.json</code>.</div>
+            </div>
+          </aside>
+
+          <div class="card library-main">
+            <div class="card-header">
+              <div>
+                <h2 id="libTitle">Archive Library</h2>
+                <div class="muted small" id="libSubtitle">Select a recent archive or open a folder to browse tracks and send directly to AIMP.</div>
+              </div>
+              <div class="header-actions" id="libActions">
+                <button class="btn btn-sm btn-secondary hidden" id="btnLibQueueAll" type="button">Queue All in AIMP</button>
+                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAll" type="button">Play All in AIMP</button>
+                <button class="btn btn-sm btn-ghost hidden" id="btnLibOpenDir" type="button">Open Folder</button>
+              </div>
+            </div>
+            <div class="library-content" id="libraryContent">
+              <div class="empty-state">Your synced Releases, Singles, and Videos will appear here with cover art and 1-click AIMP playback.</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom AIMP-Inspired Transport & Status Bar -->
+    <footer class="transport-bar">
+      <div class="transport-controls">
+        <button class="transport-btn" data-aimp-ctrl="prev" title="AIMP Previous">⏮</button>
+        <button class="transport-btn transport-play" data-aimp-ctrl="play" title="AIMP Play">▶</button>
+        <button class="transport-btn" data-aimp-ctrl="pause" title="AIMP Pause">⏸</button>
+        <button class="transport-btn" data-aimp-ctrl="stop" title="AIMP Stop">■</button>
+        <button class="transport-btn" data-aimp-ctrl="next" title="AIMP Next">⏭</button>
+      </div>
+
+      <div class="transport-status">
+        <div class="waveform" id="waveform" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span>
+        </div>
+        <span class="transport-text" id="footerStatus">Music Magnet Ready</span>
+      </div>
+
+      <div class="transport-right">
+        <button class="transport-link" id="btnFooterOpenOut" type="button">Open Folder</button>
+        <span class="version-badge" id="versionBadge">v1.0.0</span>
+      </div>
+    </footer>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>

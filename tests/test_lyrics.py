@@ -2,7 +2,7 @@
 
 import requests
 
-from promptgenix_archiver.lyrics import (
+from music_magnet.lyrics import (
     parse_lrc,
     parse_vtt_or_srt,
     parse_youtube_json3,
@@ -47,7 +47,7 @@ def test_parse_vtt_and_lrc():
     assert synced == [(1000, "First line"), (7250, "Second line")]
     assert plain == "First line\nSecond line"
 
-    lrc_parsed, lrc_plain = parse_lrc("[ar:Promptgenix]\n[00:12.34] Hello world\n[00:15.00] Line two")
+    lrc_parsed, lrc_plain = parse_lrc("[ar:Sample Artist]\n[00:12.34] Hello world\n[00:15.00] Line two")
     assert lrc_parsed == [(12340, "Hello world"), (15000, "Line two")]
     assert lrc_plain == "Hello world\nLine two"
 
@@ -83,7 +83,7 @@ def test_resolve_lyrics_priority(monkeypatch):
         "subtitles": {"en": [{"ext": "json3", "url": "https://example.com/manual"}]},
         "automatic_captions": {"en": [{"ext": "json3", "url": "https://example.com/auto"}]},
     }
-    res1 = resolve_lyrics(info_manual, "Promptgenix", "Song", session=sess)
+    res1 = resolve_lyrics(info_manual, "Sample Artist", "Song", session=sess)
     assert res1.source == "youtube_subtitles"
     assert res1.plain_text == "Manual lyric"
 
@@ -91,7 +91,7 @@ def test_resolve_lyrics_priority(monkeypatch):
         "subtitles": {},
         "automatic_captions": {"en": [{"ext": "json3", "url": "https://example.com/auto"}]},
     }
-    res2 = resolve_lyrics(info_auto_only, "Promptgenix", "Song", session=sess)
+    res2 = resolve_lyrics(info_auto_only, "Sample Artist", "Song", session=sess)
     assert res2.source == "lrclib"
     assert res2.plain_text == "LRCLIB lyric"
 
@@ -123,7 +123,7 @@ def test_resolve_lyrics_marks_rate_limit_on_429():
             ]
         },
     }
-    res = resolve_lyrics(info, "Promptgenix", "Unknown Track", session=RateLimitedSession())
+    res = resolve_lyrics(info, "Sample Artist", "Unknown Track", session=RateLimitedSession())
     assert res.rate_limited is True
     assert not res.has_lyrics
     # Should stop immediately on 429 without also requesting vtt fallback

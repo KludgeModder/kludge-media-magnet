@@ -1,22 +1,18 @@
-"""Configuration defaults and runtime options for YouTube Music & Channel Archiver."""
+"""Configuration defaults and runtime options for Music Magnet."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
 
-DEFAULT_CHANNEL_URL = "https://www.youtube.com/channel/UCVohDTn3JHRDlM3YDPCDm_Q"
-DEFAULT_OUTPUT_DIR = Path(r"D:\promptgenix")
-DEFAULT_ARTIST_NAME = "Promptgenix"
-
 
 @dataclass(slots=True)
 class SyncConfig:
-    """Configuration controlling channel/playlist discovery, download, enrichment, and output."""
+    """Configuration controlling YouTube discovery, download, enrichment, and output."""
 
-    channel_url: str = DEFAULT_CHANNEL_URL
-    output_dir: Path = DEFAULT_OUTPUT_DIR
-    artist_name: str = DEFAULT_ARTIST_NAME
+    channel_url: str = ""
+    output_dir: Path = field(default_factory=Path.cwd)
+    artist_name: str = ""
     auto_output_dir: bool = False
     auto_artist_name: bool = False
     audio_bitrate: str = "320K"
@@ -34,7 +30,7 @@ class SyncConfig:
     dry_run: bool = False
     limit: int | None = None
     external_cache_ttl_hours: int = 24
-    musicbrainz_user_agent: str = "PromptgenixArchiver/0.2.0 (https://github.com/KludgeModder/kludge-music-magnet)"
+    musicbrainz_user_agent: str = "MusicMagnet/1.0.0 (https://github.com/KludgeModder/kludge-music-magnet)"
     extra_ytdlp_args: list[str] = field(default_factory=list)
 
     @property
