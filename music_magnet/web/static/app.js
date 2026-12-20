@@ -772,7 +772,17 @@
       toast("Failed to connect to Music Magnet engine.", true);
     }
 
+    let sseConnectedOnce = false;
+    let disconnectCheckTimer = null;
+
     const es = new EventSource("/api/events");
+    es.addEventListener("hello", () => {
+      sseConnectedOnce = true;
+      if (disconnectCheckTimer) {
+        clearTimeout(disconnectCheckTimer);
+        disconnectCheckTimer = null;
+      }
+    });
     es.addEventListener("log", (ev) => {
       try {
         appendLog(JSON.parse(ev.data));
@@ -788,12 +798,50 @@
       }
     });
 
-    // Cleanly close local server when the standalone app window closes
-    window.addEventListener("pagehide", () => {
+    // If the console window is closed, /api/events drops and /api/health fails -> close the app window cleanly
+    es.onerror = () => {
+      if (!sseConnectedOnce || disconnectCheckTimer) return;
+      disconnectCheckTimer = setTimeout(async () => {
+        disconnectCheckTimer = null;
+        try {
+          const r = await fetch("/api/health", { cache: "no-store" });
+          if (r.ok) {
+            const h = await r.json();
+            if (h && h.ok) return;
+          }
+        } catch {
+          /* Engine is down */
+        }
+        try {
+          es.close();
+        } catch {
+          /* ignore */
+        }
+        $("footerStatus").textContent = "Local engine stopped — closing window...";
+        window.close();
+        // Fallback attempt for browsers requiring self-open before close
+        setTimeout(() => {
+          try {
+            window.open("", "_self");
+            window.close();
+          } catch {
+            /* ignore */
+          }
+        }, 150);
+      }, 1500);
+    };
+
+    // Cleanly shut down the local engine + console window when the standalone app window closes
+    let sentShutdown = false;
+    const notifyShutdown = () => {
+      if (sentShutdown) return;
+      sentShutdown = true;
       if (navigator.sendBeacon) {
         navigator.sendBeacon("/api/shutdown");
       }
-    });
+    };
+    window.addEventListener("pagehide", notifyShutdown);
+    window.addEventListener("beforeunload", notifyShutdown);
   }
 
   init();

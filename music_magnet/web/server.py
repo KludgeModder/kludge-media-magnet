@@ -8,11 +8,9 @@ import json
 import logging
 import os
 import queue
-import signal
 import subprocess
 import sys
 import threading
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -37,6 +35,7 @@ from ..youtube import (
     find_js_runtimes,
     find_ytdlp_cmd,
 )
+from .lifecycle import ServerLifecycle
 
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
@@ -399,8 +398,8 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
         "last_error": None,
     }
     cancel_event = threading.Event()
-    shutdown_timer_lock = threading.Lock()
-    shutdown_timer: list[threading.Timer | None] = [None]
+    lifecycle = ServerLifecycle(allow_auto_shutdown=allow_auto_shutdown, cancel_event=cancel_event)
+    app.state.lifecycle = lifecycle
 
     if STATIC_DIR.is_dir():
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -701,51 +700,34 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
         except AIMPError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @app.get("/api/health")
+    def api_health() -> dict[str, Any]:
+        return {"ok": not lifecycle.is_shutting_down(), "version": __version__}
+
     @app.get("/api/events")
     async def api_events() -> StreamingResponse:
-        # Cancel any pending shutdown when a UI window connects/reloads
-        with shutdown_timer_lock:
-            if shutdown_timer[0] is not None:
-                shutdown_timer[0].cancel()
-                shutdown_timer[0] = None
-
+        lifecycle.on_client_connect()
         sub_q = hub.subscribe()
 
         async def _stream():
             try:
                 yield f"event: hello\ndata: {json.dumps({'ok': True})}\n\n"
-                while True:
+                while not lifecycle.is_shutting_down():
                     try:
-                        msg = await asyncio.to_thread(sub_q.get, True, 15.0)
+                        msg = await asyncio.to_thread(sub_q.get, True, 1.5)
                         yield f"event: {msg['type']}\ndata: {json.dumps(msg['data'])}\n\n"
                     except queue.Empty:
                         yield ": keepalive\n\n"
             finally:
                 hub.unsubscribe(sub_q)
+                lifecycle.on_client_disconnect(grace_seconds=3.5)
 
         return StreamingResponse(_stream(), media_type="text/event-stream")
 
     @app.post("/api/shutdown")
     def api_shutdown() -> dict[str, Any]:
-        if not allow_auto_shutdown:
-            return {"scheduled": False}
-        with state_lock:
-            if job_state["running"]:
-                return {"scheduled": False, "reason": "sync_running"}
-
-        def _do_exit() -> None:
-            if hub.active_clients() == 0:
-                logger.info("Music Magnet window closed — shutting down local server.")
-                os.kill(os.getpid(), signal.SIGTERM)
-
-        with shutdown_timer_lock:
-            if shutdown_timer[0] is not None:
-                shutdown_timer[0].cancel()
-            t = threading.Timer(2.5, _do_exit)
-            t.daemon = True
-            t.start()
-            shutdown_timer[0] = t
-        return {"scheduled": True}
+        scheduled = lifecycle.schedule_shutdown(grace_seconds=1.5)
+        return {"scheduled": scheduled}
 
     return app
 
@@ -764,7 +746,10 @@ def main(argv: list[str] | None = None) -> int:
     )
 
     app = create_app(allow_auto_shutdown=not args.no_auto_shutdown)
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning")
+    server = uvicorn.Server(config)
+    app.state.lifecycle.register_server(server)
+    server.run()
     return 0
 
 

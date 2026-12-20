@@ -4,6 +4,7 @@ import json
 
 from fastapi.testclient import TestClient
 
+from music_magnet.web.lifecycle import ServerLifecycle
 from music_magnet.web.server import create_app
 
 
@@ -65,3 +66,36 @@ def test_web_app_cookies_check_and_catalog_endpoint(tmp_path):
     assert cat.status_code == 200
     assert cat.json()["exists"] is True
     assert cat.json()["artist"] == "Sample Artist"
+
+    health = client.get("/api/health")
+    assert health.status_code == 200
+    assert health.json()["ok"] is True
+
+
+def test_server_lifecycle_graceful_two_way_shutdown():
+    import threading
+    import time
+
+    class DummyServer:
+        should_exit = False
+
+    cancel_ev = threading.Event()
+    lc = ServerLifecycle(allow_auto_shutdown=True, cancel_event=cancel_ev)
+    srv = DummyServer()
+    lc.register_server(srv)
+
+    # Connect -> disconnect -> reconnect within grace period (simulates F5 reload) must NOT exit
+    assert lc.on_client_connect() == 1
+    assert lc.on_client_disconnect(grace_seconds=0.3) == 0
+    time.sleep(0.05)
+    assert lc.on_client_connect() == 1
+    time.sleep(0.35)
+    assert srv.should_exit is False
+    assert not lc.is_shutting_down()
+
+    # Final disconnect triggers clean Uvicorn exit and cancels running sync
+    assert lc.on_client_disconnect(grace_seconds=0.05) == 0
+    time.sleep(0.15)
+    assert srv.should_exit is True
+    assert lc.is_shutting_down() is True
+    assert cancel_ev.is_set() is True
