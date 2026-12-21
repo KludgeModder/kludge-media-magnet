@@ -1,4 +1,4 @@
-"""yt-dlp and ffmpeg wrapper for inspecting and downloading YouTube content for Music Magnet."""
+"""yt-dlp and ffmpeg wrapper for inspecting and downloading YouTube content for Media Magnet."""
 
 from __future__ import annotations
 

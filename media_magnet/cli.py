@@ -1,4 +1,4 @@
-"""Command-line interface for Music Magnet."""
+"""Command-line interface for Media Magnet."""
 
 from __future__ import annotations
 
@@ -15,9 +15,9 @@ from .youtube import YouTubeClient, YouTubeError
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="music-magnet",
+        prog="media-magnet",
         description=(
-            "Music Magnet — incrementally archive any YouTube channel/artist page, "
+            "Media Magnet — incrementally archive any YouTube channel/artist page, "
             "playlist, or video (Releases, Playlists, Singles, Videos, Shorts, Artwork, "
             "Lyrics, Engagement Ratings, and External Identifiers)."
         ),

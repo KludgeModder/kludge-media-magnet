@@ -2,7 +2,7 @@
 
 import requests
 
-from music_magnet.lyrics import (
+from media_magnet.lyrics import (
     parse_lrc,
     parse_vtt_or_srt,
     parse_youtube_json3,

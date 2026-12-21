@@ -113,7 +113,7 @@ def export_video_m3u8_playlist(output_dir: Path, catalog_payload: dict[str, Any]
         lines.append(f"#EXTINF:{dur},{title}")
         lines.append(rel)
 
-    label = sanitize_filename(output_dir.name or "Music Magnet")
+    label = sanitize_filename(output_dir.name or "Media Magnet")
     playlist_path = output_dir / f"{label} - Videos.m3u8"
     playlist_path.parent.mkdir(parents=True, exist_ok=True)
     playlist_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -121,8 +121,8 @@ def export_video_m3u8_playlist(output_dir: Path, catalog_payload: dict[str, Any]
 
 
 def get_vlc_skin_path() -> Path | None:
-    """Return the bundled AIMP/Music Magnet VLC skin (.vlt) path if present."""
-    skin = Path(__file__).resolve().parent / "assets" / "vlc_skin" / "music_magnet_aimp.vlt"
+    """Return the bundled Media Magnet / AIMP VLC skin (.vlt) path if present."""
+    skin = Path(__file__).resolve().parent / "assets" / "vlc_skin" / "media_magnet_aimp.vlt"
     return skin if skin.is_file() else None
 
 
@@ -132,7 +132,7 @@ def send_to_vlc(
     custom_vlc_path: str | Path | None = None,
     use_skin: bool = True,
 ) -> dict[str, Any]:
-    """Launch VLC (with bundled Music Magnet AIMP skin) or send video files/playlists."""
+    """Launch VLC (with bundled Media Magnet AIMP skin) or send video files/playlists."""
     exe = find_vlc_exe(custom_vlc_path)
     if not exe:
         raise VLCError("vlc.exe was not found. Please browse to your VLC installation path.")

@@ -7,9 +7,9 @@ import pytest
 from mutagen.id3 import ID3, PictureType
 from PIL import Image
 
-from music_magnet.lyrics import LyricsResult
-from music_magnet.tagging import POPM_EMAIL, compute_ratings, tag_mp3
-from music_magnet.youtube import YouTubeError, find_ffmpeg_exe
+from media_magnet.lyrics import LyricsResult
+from media_magnet.tagging import POPM_EMAIL, compute_ratings, tag_mp3
+from media_magnet.youtube import YouTubeError, find_ffmpeg_exe
 
 
 def test_compute_ratings():

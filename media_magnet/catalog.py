@@ -30,7 +30,7 @@ from .utils import (
 from .vlc import export_video_m3u8_playlist
 from .youtube import YouTubeClient
 
-logger = logging.getLogger("music_magnet")
+logger = logging.getLogger("media_magnet")
 
 
 @dataclass(slots=True)

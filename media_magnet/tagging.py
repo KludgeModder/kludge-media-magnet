@@ -31,7 +31,7 @@ from mutagen.id3 import (
 
 from .lyrics import LyricsResult
 
-POPM_EMAIL = "music_magnet@youtube.stats"
+POPM_EMAIL = "media_magnet@youtube.stats"
 
 
 def normalize_content_rating(explicit_flag: Any) -> str:

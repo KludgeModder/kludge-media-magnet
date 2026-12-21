@@ -9,10 +9,10 @@ import pytest
 from mutagen.id3 import ID3
 from PIL import Image
 
-from music_magnet.catalog import CatalogSyncRunner, build_sync_plan
-from music_magnet.config import SyncConfig
-from music_magnet.metadata_providers import ExternalCatalog, ExternalMetadataProvider
-from music_magnet.youtube import YouTubeError, find_ffmpeg_exe
+from media_magnet.catalog import CatalogSyncRunner, build_sync_plan
+from media_magnet.config import SyncConfig
+from media_magnet.metadata_providers import ExternalCatalog, ExternalMetadataProvider
+from media_magnet.youtube import YouTubeError, find_ffmpeg_exe
 
 
 class FakeYouTubeClient:

@@ -5,11 +5,11 @@ import subprocess
 
 import pytest
 
-from music_magnet.catalog import CatalogSyncRunner
-from music_magnet.cli import main as cli_main
-from music_magnet.config import SyncConfig
-from music_magnet.metadata_providers import ExternalCatalog, ExternalMetadataProvider
-from music_magnet.youtube import YouTubeClient, classify_youtube_url
+from media_magnet.catalog import CatalogSyncRunner
+from media_magnet.cli import main as cli_main
+from media_magnet.config import SyncConfig
+from media_magnet.metadata_providers import ExternalCatalog, ExternalMetadataProvider
+from media_magnet.youtube import YouTubeClient, classify_youtube_url
 
 
 def test_classify_youtube_url_playlists_and_channels():
@@ -172,7 +172,7 @@ def test_auto_artist_and_auto_output_dir_resolution(tmp_path):
 
 
 def test_playlist_folder_layout_no_duplicate_releases_and_artist_override(tmp_path):
-    from music_magnet.catalog import build_sync_plan
+    from media_magnet.catalog import build_sync_plan
 
     playlist_data = {
         "source_type": "playlist",

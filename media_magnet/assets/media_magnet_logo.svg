@@ -20,7 +20,7 @@
     <rect x="223" y="164" width="14" height="36" rx="3" fill="#0e0e0e"/>
     <rect x="275" y="164" width="14" height="36" rx="3" fill="#0e0e0e"/>
   </g>
-  <text x="82" y="34" font-family="'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="800" letter-spacing="1.8" fill="#f3f3f3">MUSIC</text>
-  <text x="175" y="34" font-family="'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="800" letter-spacing="1.8" fill="#f5a020">MAGNET</text>
-  <text x="83" y="55" font-family="'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="600" letter-spacing="2.2" fill="#9a9a9a">YOUTUBE CATALOG ARCHIVER</text>
+  <text x="82" y="34" font-family="'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="800" letter-spacing="1.8" fill="#f3f3f3">MEDIA</text>
+  <text x="171" y="34" font-family="'Segoe UI', system-ui, sans-serif" font-size="24" font-weight="800" letter-spacing="1.8" fill="#f5a020">MAGNET</text>
+  <text x="83" y="55" font-family="'Segoe UI', system-ui, sans-serif" font-size="11" font-weight="600" letter-spacing="2.2" fill="#9a9a9a">YOUTUBE AUDIO &amp; VIDEO ARCHIVER</text>
 </svg>

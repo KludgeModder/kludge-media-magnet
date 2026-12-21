@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Music Magnet</title>
-  <link rel="icon" href="/assets/music_magnet.svg" type="image/svg+xml" />
+  <title>Media Magnet</title>
+  <link rel="icon" href="/assets/media_magnet.svg" type="image/svg+xml" />
   <link rel="alternate icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/static/styles.css?v=1.3.0" />
+  <link rel="stylesheet" href="/static/styles.css?v=2.0.0" />
 </head>
 <body>
   <div class="app-shell">
     <!-- Top Bar -->
     <header class="topbar">
       <div class="brand">
-        <img src="/assets/music_magnet.svg" alt="Music Magnet" class="brand-icon" />
+        <img src="/assets/media_magnet.svg" alt="Media Magnet" class="brand-icon" />
         <div class="brand-text">
-          <span class="brand-title">MUSIC <span class="brand-accent">MAGNET</span></span>
-          <span class="brand-sub">YouTube Catalog Archiver &amp; AIMP Bridge</span>
+          <span class="brand-title">MEDIA <span class="brand-accent">MAGNET</span></span>
+          <span class="brand-sub">YouTube Audio &amp; Video Archiver + AIMP/VLC Bridge</span>
         </div>
       </div>
 
@@ -107,7 +107,7 @@
               <div class="card-body">
                 <label class="field-label" for="inputOutputDir">
                   Destination Folder
-                  <span class="info-tip" tabindex="0" data-tooltip="Base folder where Music Magnet stores downloaded MP3s, MP4s, artwork, lyrics, and .m3u8 playlists. Works with local folders or Google Drive for Desktop synced folders.">?</span>
+                  <span class="info-tip" tabindex="0" data-tooltip="Base folder where Media Magnet stores downloaded MP3s, MP4s, artwork, lyrics, and .m3u8 playlists. Works with local folders or Google Drive for Desktop synced folders.">?</span>
                 </label>
                 <div class="input-row">
                   <input id="inputOutputDir" type="text" placeholder="C:\Users\you\Music" />
@@ -283,7 +283,7 @@
                 </div>
 
                 <div class="aimp-auto-row">
-                  <label class="checkbox-row" data-tooltip="When enabled, Music Magnet automatically sends the generated audio .m3u8 playlist to AIMP when a sync finishes.">
+                  <label class="checkbox-row" data-tooltip="When enabled, Media Magnet automatically sends the generated audio .m3u8 playlist to AIMP when a sync finishes.">
                     <input type="checkbox" id="chkAimpAutoSend" checked />
                     <span>Auto-send synced audio (.m3u8) to AIMP when finished</span>
                   </label>
@@ -305,7 +305,7 @@
                   <span class="status-dot" id="vlcDot" data-tooltip="Green when vlc.exe is detected and ready."></span>
                   <label class="field-label" for="inputVlcPath" style="margin:0;">
                     VLC Executable <span class="muted">(Video-only playlists)</span>
-                    <span class="info-tip" tabindex="0" data-tooltip="Path to vlc.exe. Music Magnet exports a video-only .m3u8 playlist (* - Videos.m3u8) and can play, enqueue, or loop your MP4 videos directly in VLC.">?</span>
+                    <span class="info-tip" tabindex="0" data-tooltip="Path to vlc.exe. Media Magnet exports a video-only .m3u8 playlist (* - Videos.m3u8) and can play, enqueue, or loop your MP4 videos directly in VLC.">?</span>
                   </label>
                 </div>
                 <div class="input-row">
@@ -314,7 +314,7 @@
                 </div>
 
                 <div class="aimp-auto-row">
-                  <label class="checkbox-row" data-tooltip="When enabled, Music Magnet exports a video-only .m3u8 playlist and sends it to VLC when a sync finishes.">
+                  <label class="checkbox-row" data-tooltip="When enabled, Media Magnet exports a video-only .m3u8 playlist and sends it to VLC when a sync finishes.">
                     <input type="checkbox" id="chkVlcAutoSend" />
                     <span>Auto-send video-only playlist (.m3u8) to VLC when finished</span>
                   </label>
@@ -389,7 +389,7 @@
           <aside class="card library-sidebar">
             <div class="card-header">
               <h2>Recent Archives</h2>
-              <button class="btn btn-sm btn-secondary" id="btnBrowseCatalog" type="button" data-tooltip="Open any existing Music Magnet archive folder containing catalog.json.">Open…</button>
+              <button class="btn btn-sm btn-secondary" id="btnBrowseCatalog" type="button" data-tooltip="Open any existing Media Magnet archive folder containing catalog.json.">Open…</button>
             </div>
             <div class="recent-list" id="recentList">
               <div class="empty-state">No archives synced yet. Run a sync or click Open… to load an existing folder with <code>catalog.json</code>.</div>
@@ -403,10 +403,10 @@
                 <div class="muted small" id="libSubtitle">Select a recent archive or open a folder to browse audio, videos, and shorts.</div>
               </div>
               <div class="header-actions" id="libActions">
-                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAudioInApp" type="button" data-tooltip="Play this archive's MP3 audio inside Music Magnet (with Pop-Out mini-player support).">▶ Play Audio</button>
+                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAudioInApp" type="button" data-tooltip="Play this archive's MP3 audio inside Media Magnet (with Pop-Out mini-player support).">▶ Play Audio</button>
                 <button class="btn btn-sm btn-secondary hidden" id="btnLibPlayAll" type="button" data-tooltip="Send this archive's audio playlist to AIMP and play immediately.">AIMP Play</button>
                 <button class="btn btn-sm btn-secondary hidden" id="btnLibQueueAll" type="button" data-tooltip="Queue this archive's audio playlist into AIMP.">+ AIMP</button>
-                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayVideos" type="button" data-tooltip="Play this archive's MP4 Videos &amp; Shorts inside Music Magnet.">▶ Play Videos</button>
+                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayVideos" type="button" data-tooltip="Play this archive's MP4 Videos &amp; Shorts inside Media Magnet.">▶ Play Videos</button>
                 <button class="btn btn-sm btn-secondary hidden" id="btnLibVlcPlay" type="button" data-tooltip="Export a video-only .m3u8 playlist and play all MP4 Videos &amp; Shorts in VLC.">VLC Play</button>
                 <button class="btn btn-sm btn-secondary hidden" id="btnLibVlcQueue" type="button" data-tooltip="Export a video-only .m3u8 playlist and enqueue all MP4 Videos &amp; Shorts in VLC.">+ VLC</button>
                 <button class="btn btn-sm btn-ghost hidden" id="btnLibOpenDir" type="button" data-tooltip="Open this archive folder in Windows Explorer.">Open Folder</button>
@@ -424,7 +424,7 @@
             <!-- Built-In Audio Player Stage (with Break-Out Floating Mini-Player) -->
             <div class="audio-stage hidden" id="audioStage">
               <div class="audio-stage-top">
-                <img id="apCover" class="audio-cover" src="/assets/music_magnet.svg" alt="" />
+                <img id="apCover" class="audio-cover" src="/assets/media_magnet.svg" alt="" />
                 <div class="audio-meta">
                   <div class="audio-title-row">
                     <span class="tag">AUDIO</span>
@@ -492,7 +492,7 @@
     <footer class="transport-bar">
       <div class="transport-controls">
         <div class="transport-target-toggle" id="transportTargetToggle" role="group" aria-label="Transport target">
-          <button type="button" class="tt-btn active" data-transport-target="inapp" data-tooltip="Transport buttons control Music Magnet's built-in audio player.">In-App</button>
+          <button type="button" class="tt-btn active" data-transport-target="inapp" data-tooltip="Transport buttons control Media Magnet's built-in audio player.">In-App</button>
           <button type="button" class="tt-btn" data-transport-target="aimp" data-tooltip="Transport buttons control AIMP external media player.">AIMP</button>
         </div>
         <button class="transport-btn" data-transport-ctrl="prev" data-tooltip="Previous track">⏮</button>
@@ -508,19 +508,19 @@
           <span></span><span></span><span></span><span></span><span></span>
           <span></span><span></span>
         </div>
-        <span class="transport-text" id="footerStatus">Music Magnet Ready</span>
+        <span class="transport-text" id="footerStatus">Media Magnet Ready</span>
       </div>
 
       <div class="transport-right">
         <button class="transport-link" id="btnFooterPopout" type="button" data-tooltip="Open floating Break-Out mini-player for in-app audio.">⧉ Pop Out</button>
         <button class="transport-link" id="btnFooterOpenOut" type="button" data-tooltip="Open the active destination folder in Windows Explorer.">Open Folder</button>
-        <span class="version-badge" id="versionBadge" data-tooltip="Music Magnet version">v1.3.0</span>
+        <span class="version-badge" id="versionBadge" data-tooltip="Media Magnet version">v2.0.0</span>
       </div>
     </footer>
   </div>
 
   <div class="toast-container" id="toastContainer"></div>
   <div id="mmTooltip" class="mm-tooltip" role="tooltip" aria-hidden="true"></div>
-  <script src="/static/app.js?v=1.3.0"></script>
+  <script src="/static/app.js?v=2.0.0"></script>
 </body>
 </html>

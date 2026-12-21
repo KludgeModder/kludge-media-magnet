@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from music_magnet.aimp import AIMPError, aimp_control, export_m3u8_playlists, find_aimp_exe, send_to_aimp
+from media_magnet.aimp import AIMPError, aimp_control, export_m3u8_playlists, find_aimp_exe, send_to_aimp
 
 
 def test_find_aimp_exe_custom_path(tmp_path):
@@ -76,7 +76,7 @@ def test_send_to_aimp_and_control_switches(tmp_path, monkeypatch):
         launched.append(cmd)
         return None
 
-    monkeypatch.setattr("music_magnet.aimp.subprocess.Popen", fake_popen)
+    monkeypatch.setattr("media_magnet.aimp.subprocess.Popen", fake_popen)
 
     res_insert = send_to_aimp([sample_mp3], mode="insert", custom_aimp_path=fake_exe)
     assert res_insert["mode"] == "insert"

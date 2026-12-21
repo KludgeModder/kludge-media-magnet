@@ -2,7 +2,7 @@
 
 import pytest
 
-from music_magnet.vlc import VLCError, export_video_m3u8_playlist, find_vlc_exe, get_vlc_skin_path, send_to_vlc
+from media_magnet.vlc import VLCError, export_video_m3u8_playlist, find_vlc_exe, get_vlc_skin_path, send_to_vlc
 
 
 def test_find_vlc_exe_custom_path(tmp_path):
@@ -48,7 +48,7 @@ def test_send_to_vlc_modes(tmp_path, monkeypatch):
     sample_pl.write_text("#EXTM3U\n", encoding="utf-8")
 
     launched = []
-    monkeypatch.setattr("music_magnet.vlc.subprocess.Popen", lambda cmd, **kw: launched.append(cmd))
+    monkeypatch.setattr("media_magnet.vlc.subprocess.Popen", lambda cmd, **kw: launched.append(cmd))
 
     res_play = send_to_vlc([sample_pl], mode="play", custom_vlc_path=fake_exe)
     assert res_play["mode"] == "play"
@@ -67,6 +67,6 @@ def test_send_to_vlc_modes(tmp_path, monkeypatch):
     assert res_loop["mode"] == "loop"
 
     # Missing executable raises VLCError
-    monkeypatch.setattr("music_magnet.vlc.find_vlc_exe", lambda custom=None: None)
+    monkeypatch.setattr("media_magnet.vlc.find_vlc_exe", lambda custom=None: None)
     with pytest.raises(VLCError):
         send_to_vlc([sample_pl], mode="play")

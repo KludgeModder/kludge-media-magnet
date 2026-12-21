@@ -1,4 +1,4 @@
-"""Allow running Music Magnet via `python -m music_magnet`."""
+"""Allow running Media Magnet via `python -m media_magnet`."""
 
 import sys
 

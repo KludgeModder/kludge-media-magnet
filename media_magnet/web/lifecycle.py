@@ -1,4 +1,4 @@
-"""Two-way window/server lifecycle coordinator for Music Magnet.
+"""Two-way window/server lifecycle coordinator for Media Magnet.
 
 - Tracks active UI clients connected to `/api/events`.
 - When the last UI window closes, waits a brief grace period (so F5 reloads
@@ -14,7 +14,7 @@ from typing import Any
 
 
 class ServerLifecycle:
-    """Coordinates graceful shutdown between the Music Magnet app window and Uvicorn."""
+    """Coordinates graceful shutdown between the Media Magnet app window and Uvicorn."""
 
     def __init__(self, *, allow_auto_shutdown: bool = True, cancel_event: threading.Event | None = None) -> None:
         self.allow_auto_shutdown = allow_auto_shutdown
@@ -91,7 +91,7 @@ class ServerLifecycle:
         if self.cancel_event is not None:
             self.cancel_event.set()
 
-        print("Music Magnet window closed — shutting down local engine...", flush=True)
+        print("Media Magnet window closed — shutting down local engine...", flush=True)
         if server is not None:
             server.should_exit = True
 

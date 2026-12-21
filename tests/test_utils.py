@@ -1,6 +1,6 @@
 """Unit tests for filename sanitization, title normalization, and date formatting."""
 
-from music_magnet.utils import (
+from media_magnet.utils import (
     clean_track_title,
     format_release_date,
     normalize_title,

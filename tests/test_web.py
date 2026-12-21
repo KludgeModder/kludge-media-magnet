@@ -1,11 +1,11 @@
-"""Tests for the Music Magnet FastAPI local web server and UI endpoints."""
+"""Tests for the Media Magnet FastAPI local web server and UI endpoints."""
 
 import json
 
 from fastapi.testclient import TestClient
 
-from music_magnet.web.lifecycle import ServerLifecycle
-from music_magnet.web.server import create_app
+from media_magnet.web.lifecycle import ServerLifecycle
+from media_magnet.web.server import create_app
 
 
 def test_web_app_serves_ui_assets_and_settings(tmp_path):
@@ -16,7 +16,7 @@ def test_web_app_serves_ui_assets_and_settings(tmp_path):
     # Index HTML & custom Magnet assets & tooltips
     resp = client.get("/")
     assert resp.status_code == 200
-    assert "MUSIC" in resp.text and "MAGNET" in resp.text
+    assert "MEDIA" in resp.text and "MAGNET" in resp.text
     assert 'id="mmTooltip"' in resp.text
     assert "data-tooltip=" in resp.text
     assert 'id="pathPreview"' in resp.text
@@ -26,7 +26,7 @@ def test_web_app_serves_ui_assets_and_settings(tmp_path):
     assert 'id="libFilterBar"' in resp.text
     assert 'id="pillVlc"' in resp.text
 
-    svg_resp = client.get("/assets/music_magnet.svg")
+    svg_resp = client.get("/assets/media_magnet.svg")
     assert svg_resp.status_code == 200
     assert "<svg" in svg_resp.text
 

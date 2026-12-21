@@ -1,4 +1,4 @@
-"""FastAPI local web server for Music Magnet UI with live SSE logs and AIMP integration."""
+"""FastAPI local web server for Media Magnet UI with live SSE logs, AIMP, and VLC integration."""
 
 from __future__ import annotations
 
@@ -43,9 +43,10 @@ from .lifecycle import ServerLifecycle
 PACKAGE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 ASSETS_DIR = PACKAGE_DIR / "assets"
-SETTINGS_PATH = Path.home() / ".music_magnet" / "ui_settings.json"
+SETTINGS_PATH = Path.home() / ".media_magnet" / "ui_settings.json"
+LEGACY_SETTINGS_PATH = Path.home() / ".music_magnet" / "ui_settings.json"
 
-logger = logging.getLogger("music_magnet")
+logger = logging.getLogger("media_magnet")
 
 
 def _default_music_dir() -> str:
@@ -85,7 +86,12 @@ def _default_settings() -> dict[str, Any]:
 
 def load_settings(path: Path = SETTINGS_PATH) -> dict[str, Any]:
     defaults = _default_settings()
-    stored = read_json(path, {})
+    stored = read_json(path, None)
+    # Seamless one-time migration from legacy ~/.music_magnet/ui_settings.json
+    if stored is None and path == SETTINGS_PATH and LEGACY_SETTINGS_PATH.is_file():
+        stored = read_json(LEGACY_SETTINGS_PATH, {})
+        if isinstance(stored, dict) and stored:
+            atomic_write_json(path, stored)
     if isinstance(stored, dict):
         defaults.update(stored)
     # Refresh AIMP/VLC detection if saved path is empty or missing
@@ -158,7 +164,7 @@ class _EventHub:
 
 
 class _UILogHandler(logging.Handler):
-    """Forward music_magnet log records to the web SSE hub."""
+    """Forward media_magnet log records to the web SSE hub."""
 
     def __init__(self, hub: _EventHub) -> None:
         super().__init__()
@@ -413,7 +419,7 @@ def _collect_vlc_targets_for_output(output_dir: Path) -> list[Path]:
 
 
 def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool = True) -> FastAPI:
-    app = FastAPI(title="Music Magnet", version=__version__)
+    app = FastAPI(title="Media Magnet", version=__version__)
 
     @app.middleware("http")
     async def _no_cache_ui(request, call_next):
@@ -465,10 +471,10 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
 
     @app.get("/favicon.ico")
     def favicon() -> FileResponse:
-        ico = ASSETS_DIR / "music_magnet.ico"
+        ico = ASSETS_DIR / "media_magnet.ico"
         if ico.is_file():
             return FileResponse(ico, media_type="image/x-icon")
-        return FileResponse(ASSETS_DIR / "music_magnet.svg", media_type="image/svg+xml")
+        return FileResponse(ASSETS_DIR / "media_magnet.svg", media_type="image/svg+xml")
 
     @app.get("/api/state")
     def api_state() -> dict[str, Any]:
@@ -708,7 +714,7 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
                     last_error=str(exc),
                 )
 
-        threading.Thread(target=_worker, name="music-magnet-sync", daemon=True).start()
+        threading.Thread(target=_worker, name="media-magnet-sync", daemon=True).start()
         return {"started": True}
 
     @app.post("/api/sync/cancel")
@@ -852,7 +858,7 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
 
 
 def _launch_app_window(url: str) -> str:
-    """Open the Music Magnet URL in a standalone Chrome/Edge --app= window without flashing a console."""
+    """Open the Media Magnet URL in a standalone Chrome/Edge --app= window without flashing a console."""
     candidates = [
         ("Chrome", Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")),
         ("Chrome", Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe")),
@@ -870,10 +876,10 @@ def _launch_app_window(url: str) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="music-magnet-ui", description="Launch Music Magnet local web UI.")
+    parser = argparse.ArgumentParser(prog="media-magnet-ui", description="Launch Media Magnet local web UI.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8766, help="Bind port (default: 8766)")
-    parser.add_argument("--open-browser", action="store_true", help="Open the standalone Music Magnet app window once ready")
+    parser.add_argument("--open-browser", action="store_true", help="Open the standalone Media Magnet app window once ready")
     parser.add_argument("--no-auto-shutdown", action="store_true", help="Keep server running after window closes")
     args = parser.parse_args(argv)
 
@@ -886,7 +892,7 @@ def main(argv: list[str] | None = None) -> int:
     url = f"http://{args.host}:{args.port}"
     settings = load_settings()
     env = _detect_environment(settings.get("aimp_path", ""), settings.get("vlc_path", ""))
-    logger.info("Music Magnet v%s local engine starting on %s", __version__, url)
+    logger.info("Media Magnet v%s local engine starting on %s", __version__, url)
     logger.info("  yt-dlp:     %s", env["ytdlp"]["path"] if env["ytdlp"]["ok"] else "NOT FOUND")
     logger.info("  FFmpeg:     %s", env["ffmpeg"]["path"] if env["ffmpeg"]["ok"] else "NOT FOUND")
     logger.info("  JS Runtime: %s", env["js_runtime"]["path"] if env["js_runtime"]["ok"] else "NOT FOUND")
@@ -907,9 +913,9 @@ def main(argv: list[str] | None = None) -> int:
                     break
                 time.sleep(0.1)
             mode = _launch_app_window(url)
-            logger.info("Opened Music Magnet window via %s -> %s", mode, url)
+            logger.info("Opened Media Magnet window via %s -> %s", mode, url)
 
-        threading.Thread(target=_open_when_ready, name="music-magnet-browser", daemon=True).start()
+        threading.Thread(target=_open_when_ready, name="media-magnet-browser", daemon=True).start()
 
     server.run()
     return 0

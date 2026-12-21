@@ -309,7 +309,7 @@
       const res = await api("/api/browse/folder", {
         method: "POST",
         body: JSON.stringify({
-          title: "Select Music Magnet Destination Folder",
+          title: "Select Media Magnet Destination Folder",
           initial_dir: $("inputOutputDir").value.trim(),
         }),
       });
@@ -685,7 +685,7 @@
       ? `${job.message || "Syncing..."}`
       : job.phase === "complete"
       ? `Last sync complete → ${job.output_dir || ""}`
-      : "Music Magnet Ready — Linked to AIMP";
+      : "Media Magnet Ready — Linked to AIMP";
 
     const pct = Number(job.percent || 0);
     $("progressFill").style.width = `${Math.min(100, Math.max(0, pct))}%`;
@@ -818,7 +818,7 @@
     $("apTitle").textContent = item.title || "Track";
     $("apSub").textContent = [item.artist, item.album].filter(Boolean).join(" · ") || "Audio Track";
     $("apCounter").textContent = `${idx + 1} / ${state.audioQueue.length}`;
-    $("apCover").src = item.cover ? `/api/image?path=${encodeURIComponent(item.cover)}` : "/assets/music_magnet.svg";
+    $("apCover").src = item.cover ? `/api/image?path=${encodeURIComponent(item.cover)}` : "/assets/media_magnet.svg";
 
     audioEl.src = `/api/media?path=${encodeURIComponent(item.mp3)}`;
     audioEl.load();
@@ -984,9 +984,9 @@
     const shufBtn = doc.getElementById("mShuffle");
     const volEl = doc.getElementById("mVol");
     if (titleEl) titleEl.textContent = item.title || "No track loaded";
-    if (subEl) subEl.textContent = [item.artist, item.album].filter(Boolean).join(" · ") || "Music Magnet";
+    if (subEl) subEl.textContent = [item.artist, item.album].filter(Boolean).join(" · ") || "Media Magnet";
     if (covEl) {
-      covEl.src = item.cover ? `${location.origin}/api/image?path=${encodeURIComponent(item.cover)}` : `${location.origin}/assets/music_magnet.svg`;
+      covEl.src = item.cover ? `${location.origin}/api/image?path=${encodeURIComponent(item.cover)}` : `${location.origin}/assets/media_magnet.svg`;
     }
     if (playBtn) playBtn.textContent = playing ? "⏸" : "▶";
     if (loopBtn) loopBtn.classList.toggle("on", state.audioLoop);
@@ -1014,7 +1014,7 @@
       }
     }
     if (!win) {
-      win = window.open("", "MusicMagnetMiniPlayer", "width=430,height=210,popup=yes,resizable=yes");
+      win = window.open("", "MediaMagnetMiniPlayer", "width=430,height=210,popup=yes,resizable=yes");
     }
     if (!win) {
       toast("Pop-out window was blocked. Allow popups for 127.0.0.1.", true);
@@ -1037,7 +1037,7 @@
 
     const doc = win.document;
     doc.open();
-    doc.write(`<!DOCTYPE html><html data-theme="${theme}"><head><meta charset="utf-8"><title>Music Magnet — Mini Player</title>
+    doc.write(`<!DOCTYPE html><html data-theme="${theme}"><head><meta charset="utf-8"><title>Media Magnet — Mini Player</title>
     <style>
       *{box-sizing:border-box}
       body{margin:0;background:${bg};color:${text};font-family:"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden;user-select:none}
@@ -1059,9 +1059,9 @@
       .vol{width:70px;accent-color:${barText};cursor:pointer}
     </style></head><body>
       <div class="top">
-        <img id="mCover" class="cov" src="${location.origin}/assets/music_magnet.svg" alt="">
+        <img id="mCover" class="cov" src="${location.origin}/assets/media_magnet.svg" alt="">
         <div class="meta">
-          <div id="mTitle" class="title">Music Magnet</div>
+          <div id="mTitle" class="title">Media Magnet</div>
           <div id="mSub" class="sub">Ready</div>
         </div>
       </div>
@@ -1263,13 +1263,13 @@
     block.className = "album-block";
     block.innerHTML = `
       <div class="album-head">
-        <img class="album-cover" src="/assets/music_magnet.svg" alt="" />
+        <img class="album-cover" src="/assets/media_magnet.svg" alt="" />
         <div class="album-info">
           <div class="album-title"></div>
           <div class="album-meta"></div>
         </div>
         <div class="btn-row">
-          <button type="button" class="btn btn-sm btn-primary sec-play-vids" data-tooltip="Play this video section inside Music Magnet's built-in video player.">▶ Play In-App</button>
+          <button type="button" class="btn btn-sm btn-primary sec-play-vids" data-tooltip="Play this video section inside Media Magnet's built-in video player.">▶ Play In-App</button>
           <button type="button" class="btn btn-sm btn-secondary sec-vlc-play" data-tooltip="Export video-only playlist (.m3u8) and play in VLC Media Player.">▶ VLC</button>
           <button type="button" class="btn btn-sm btn-secondary sec-vlc-loop" data-tooltip="Export video-only playlist (.m3u8) and play continuously on Loop in VLC.">${SVG_LOOP} VLC Loop</button>
         </div>
@@ -1294,7 +1294,7 @@
       const qIdx = state.videoQueue.findIndex((q) => q.mp4 === v.mp4);
       const thumbSrc = v.thumbnail
         ? `/api/image?path=${encodeURIComponent(v.thumbnail)}`
-        : "/assets/music_magnet.svg";
+        : "/assets/media_magnet.svg";
       const row = document.createElement("tr");
       row.dataset.videoPath = v.mp4;
       row.innerHTML = `
@@ -1302,8 +1302,8 @@
         <td class="track-title"></td>
         <td class="track-dur">${fmtDuration(v.duration_sec)}</td>
         <td class="video-actions">
-          <button type="button" class="btn btn-sm btn-primary vid-play" data-tooltip="Play this MP4 inside Music Magnet.">▶ Play</button>
-          <button type="button" class="btn btn-sm btn-secondary vid-loop" data-tooltip="Play this MP4 on continuous loop inside Music Magnet.">${SVG_LOOP}</button>
+          <button type="button" class="btn btn-sm btn-primary vid-play" data-tooltip="Play this MP4 inside Media Magnet.">▶ Play</button>
+          <button type="button" class="btn btn-sm btn-secondary vid-loop" data-tooltip="Play this MP4 on continuous loop inside Media Magnet.">${SVG_LOOP}</button>
           <button type="button" class="btn btn-sm btn-secondary vid-vlc" data-tooltip="Open and play this MP4 directly in VLC Media Player.">VLC</button>
           <button type="button" class="btn btn-sm btn-ghost vid-ext" data-tooltip="Open this MP4 in your default Windows player.">↗</button>
         </td>
@@ -1353,7 +1353,7 @@
         const mp3Paths = (rel.tracks || []).map((t) => t.mp3).filter(Boolean);
         const coverSrc = rel.cover_art
           ? `/api/image?path=${encodeURIComponent(rel.cover_art)}`
-          : "/assets/music_magnet.svg";
+          : "/assets/media_magnet.svg";
 
         block.innerHTML = `
           <div class="album-head">
@@ -1363,7 +1363,7 @@
               <div class="album-meta"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm btn-primary alb-play-inapp" data-tooltip="Play this album inside Music Magnet (supports Pop-Out mini-player).">▶ In-App</button>
+              <button type="button" class="btn btn-sm btn-primary alb-play-inapp" data-tooltip="Play this album inside Media Magnet (supports Pop-Out mini-player).">▶ In-App</button>
               <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all tracks in this album to AIMP's active playlist.">+ AIMP</button>
               <button type="button" class="btn btn-sm btn-secondary alb-play" data-tooltip="Add and immediately play this album in AIMP.">AIMP ▶</button>
             </div>
@@ -1395,7 +1395,7 @@
             <td class="track-title"></td>
             <td class="track-dur">${fmtDuration(full.duration_sec)}</td>
             <td class="track-actions">
-              <button type="button" class="btn btn-sm btn-primary tr-inapp" data-tooltip="Play this track inside Music Magnet.">▶</button>
+              <button type="button" class="btn btn-sm btn-primary tr-inapp" data-tooltip="Play this track inside Media Magnet.">▶</button>
               <button type="button" class="btn btn-sm btn-ghost tr-q" data-tooltip="Add this track to AIMP's active playlist.">+ AIMP</button>
               <button type="button" class="btn btn-sm btn-secondary tr-p" data-tooltip="Play this track immediately in AIMP.">AIMP</button>
             </td>
@@ -1421,13 +1421,13 @@
         const mp3Paths = singles.map((s) => (s.files || {}).mp3).filter(Boolean);
         block.innerHTML = `
           <div class="album-head">
-            <img class="album-cover" src="/assets/music_magnet.svg" alt="" />
+            <img class="album-cover" src="/assets/media_magnet.svg" alt="" />
             <div class="album-info">
               <div class="album-title">Singles</div>
               <div class="album-meta">${singles.length} standalone track(s)</div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm btn-primary alb-play-inapp" data-tooltip="Play singles inside Music Magnet.">▶ In-App</button>
+              <button type="button" class="btn btn-sm btn-primary alb-play-inapp" data-tooltip="Play singles inside Media Magnet.">▶ In-App</button>
               <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all singles to AIMP's active playlist.">+ AIMP</button>
               <button type="button" class="btn btn-sm btn-secondary alb-play" data-tooltip="Play all singles in AIMP.">AIMP ▶</button>
             </div>
@@ -1455,7 +1455,7 @@
             <td class="track-title"></td>
             <td class="track-dur">${fmtDuration(s.duration_sec)}</td>
             <td class="track-actions">
-              <button type="button" class="btn btn-sm btn-primary tr-inapp" data-tooltip="Play this track inside Music Magnet.">▶</button>
+              <button type="button" class="btn btn-sm btn-primary tr-inapp" data-tooltip="Play this track inside Media Magnet.">▶</button>
               <button type="button" class="btn btn-sm btn-ghost tr-q" data-tooltip="Add this track to AIMP's active playlist.">+ AIMP</button>
               <button type="button" class="btn btn-sm btn-secondary tr-p" data-tooltip="Play this track immediately in AIMP.">AIMP</button>
             </td>
@@ -1661,7 +1661,7 @@
       renderJob(data.job);
       (data.logs || []).forEach(appendLog);
     } catch (err) {
-      toast("Failed to connect to Music Magnet engine.", true);
+      toast("Failed to connect to Media Magnet engine.", true);
     }
 
     let sseConnectedOnce = false;
