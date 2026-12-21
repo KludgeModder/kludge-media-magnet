@@ -133,9 +133,10 @@ def export_m3u8_playlists(output_dir: Path, catalog_payload: dict[str, Any]) -> 
         if pl_path:
             written.append(pl_path)
 
-    # Master playlist in <output_dir>/<Artist or Folder>.m3u8
+    # Master playlist in <output_dir>/<Artist or Folder>.m3u8 (skip if an album playlist was already written directly in output_dir)
     audio_items = [i for i in items if i.get("kind") in {"release_track", "single"}]
-    if audio_items:
+    already_in_root = any(p.parent.resolve() == output_dir.resolve() for p in written)
+    if audio_items and not already_in_root:
         master_label = sanitize_filename(catalog_payload.get("artist") or output_dir.name or "Music Magnet")
         master_path = _write_m3u8(output_dir / f"{master_label}.m3u8", audio_items)
         if master_path:

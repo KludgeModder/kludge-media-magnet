@@ -367,7 +367,7 @@ def _collect_aimp_targets_for_output(output_dir: Path) -> list[Path]:
     m3u8s = sorted(output_dir.glob("*.m3u8"))
     if m3u8s:
         return [m3u8s[0]]
-    mp3s: list[Path] = []
+    mp3s: list[Path] = sorted(output_dir.glob("*.mp3"))
     for sub in (output_dir / "Releases", output_dir / "Singles"):
         if sub.exists():
             mp3s.extend(sorted(sub.rglob("*.mp3")))

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import logging
+import re
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -158,12 +159,31 @@ def _assign_unique_basenames_in_dir(items: list[Any], name_fn) -> None:
             item.base_name = cand
 
 
+def _strip_leading_track_num(title: str, track_number: int | None) -> str:
+    """Strip a redundant leading track number like '1. ' or '01 - ' when prepending '01 - '."""
+    if not track_number:
+        return title
+    m = re.match(r"^\s*0*(\d{1,3})\s*(?:[.)\-–—:])\s+(.+)$", title)
+    if m and int(m.group(1)) == int(track_number):
+        return m.group(2).strip()
+    return title
+
+
+def _append_segment_if_needed(base: Path, segment: str) -> Path:
+    """Append sanitized folder segment unless base already ends with the same folder name."""
+    safe = sanitize_filename(segment)
+    if not safe or base.name.lower() == safe.lower():
+        return base
+    return base / safe
+
+
 def build_sync_plan(
     config: SyncConfig,
     channel_data: dict[str, Any],
     ext_provider: ExternalMetadataProvider,
 ) -> SyncPlan:
     """Combine YouTube /releases, /videos, /shorts with external metadata into a unified plan."""
+    source_type = (channel_data.get("source_type") or "channel").lower()
     plan = SyncPlan(
         channel_url=channel_data.get("channel_url") or config.channel_url,
         liked_ids=channel_data.get("liked_ids"),
@@ -174,13 +194,19 @@ def build_sync_plan(
     release_track_titles: list[tuple[str, str]] = []  # (title, album_title)
 
     # 1. Process all YouTube /releases playlists
-    for pl in channel_data.get("releases") or []:
+    releases_list = channel_data.get("releases") or []
+    for pl in releases_list:
         pl_id = pl.get("id")
         raw_album_title = (pl.get("title") or "Untitled Release").strip()
         ext_rel = ext_provider.match_release(raw_album_title)
         album_title = ext_rel.get("canonical_album") or raw_album_title
         safe_album = sanitize_filename(album_title)
-        album_dir = config.releases_dir / safe_album
+        # For a standalone playlist URL, place audio tracks directly in output_dir
+        # instead of duplicating <Playlist>\Releases\<Playlist>\
+        if source_type == "playlist" and len(releases_list) == 1:
+            album_dir = config.output_dir
+        else:
+            album_dir = config.releases_dir / safe_album
 
         entries = [e for e in (pl.get("entries") or []) if e.get("id")]
         yt_thumbs = YouTubeClient.candidate_thumbnail_urls(pl)
@@ -233,7 +259,9 @@ def build_sync_plan(
         _assign_unique_basenames_in_dir(
             album.tracks,
             lambda t: sanitize_filename(
-                f"{(t.track_number or 0):02d} - {t.title}" if t.track_number else t.title
+                f"{(t.track_number or 0):02d} - {_strip_leading_track_num(t.title, t.track_number)}"
+                if t.track_number
+                else t.title
             ),
         )
         plan.albums.append(album)
@@ -918,13 +946,33 @@ class CatalogSyncRunner:
             logger.info("Detected artist/channel: %s", self.config.artist_name)
 
         if self.config.auto_output_dir:
-            folder_label = (
-                channel_data.get("source_title")
-                or channel_data.get("detected_artist")
-                or self.config.artist_name
-                or "youtube_archive"
+            source_type = (channel_data.get("source_type") or "channel").lower()
+            explicit_artist = (
+                self.config.artist_name.strip()
+                if (not self.config.auto_artist_name and self.config.artist_name.strip())
+                else ""
             )
-            self.config.output_dir = self.config.output_dir / sanitize_filename(folder_label)
+            if source_type == "playlist":
+                playlist_label = (
+                    channel_data.get("source_title")
+                    or channel_data.get("detected_artist")
+                    or explicit_artist
+                    or "youtube_playlist"
+                )
+                target = self.config.output_dir
+                if explicit_artist and explicit_artist.lower() != playlist_label.lower():
+                    target = _append_segment_if_needed(target, explicit_artist)
+                target = _append_segment_if_needed(target, playlist_label)
+                self.config.output_dir = target
+            else:
+                folder_label = (
+                    explicit_artist
+                    or channel_data.get("source_title")
+                    or channel_data.get("detected_artist")
+                    or self.config.artist_name
+                    or "youtube_archive"
+                )
+                self.config.output_dir = _append_segment_if_needed(self.config.output_dir, folder_label)
             logger.info("Resolved output directory: %s", self.config.output_dir)
 
         logger.info("Loading external music databases (iTunes, Deezer, MusicBrainz)...")

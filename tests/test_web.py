@@ -13,10 +13,13 @@ def test_web_app_serves_ui_assets_and_settings(tmp_path):
     app = create_app(settings_path=settings_file, allow_auto_shutdown=False)
     client = TestClient(app)
 
-    # Index HTML & custom Magnet assets
+    # Index HTML & custom Magnet assets & tooltips
     resp = client.get("/")
     assert resp.status_code == 200
     assert "MUSIC" in resp.text and "MAGNET" in resp.text
+    assert 'id="mmTooltip"' in resp.text
+    assert "data-tooltip=" in resp.text
+    assert 'id="pathPreview"' in resp.text
 
     svg_resp = client.get("/assets/music_magnet.svg")
     assert svg_resp.status_code == 200

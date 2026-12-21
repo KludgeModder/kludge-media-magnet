@@ -169,3 +169,87 @@ def test_auto_artist_and_auto_output_dir_resolution(tmp_path):
     assert cfg.artist_name == "Cool Band"
     assert cfg.output_dir == tmp_path / "Cool Band"
     assert res["singles"] == 1
+
+
+def test_playlist_folder_layout_no_duplicate_releases_and_artist_override(tmp_path):
+    from music_magnet.catalog import build_sync_plan
+
+    playlist_data = {
+        "source_type": "playlist",
+        "channel_url": "https://www.youtube.com/playlist?list=PL_DND",
+        "detected_artist": "CR Productions - Connor Ragas",
+        "source_title": "The Lost Mines of Phandelver Soundtrack",
+        "releases": [
+            {
+                "id": "PL_DND",
+                "title": "The Lost Mines of Phandelver Soundtrack",
+                "entries": [
+                    {"id": "t1", "title": "1. Heroes on the Road", "duration": 180},
+                    {"id": "t2", "title": "2. Goblin Ambush", "duration": 160},
+                ],
+            }
+        ],
+        "videos": [
+            {"id": "t1", "title": "1. Heroes on the Road", "duration": 180},
+        ],
+        "shorts": [],
+        "liked_ids": None,
+    }
+
+    class StubYT:
+        session = None
+
+        def fetch_channel_tabs(self):
+            return playlist_data
+
+    # 1. Playlist with no artist override -> <Base>\<Playlist>\01 - Heroes on the Road.mp3 (no Releases/<Playlist>!)
+    cfg1 = SyncConfig(
+        channel_url="https://www.youtube.com/playlist?list=PL_DND",
+        output_dir=tmp_path,
+        artist_name="",
+        auto_output_dir=True,
+        auto_artist_name=True,
+        dry_run=True,
+    )
+    ext1 = ExternalMetadataProvider(cfg1)
+    ext1.catalog = ExternalCatalog()
+    ext1.load_or_refresh = lambda force_refresh=False: ext1.catalog  # type: ignore[method-assign]
+    CatalogSyncRunner(cfg1, StubYT(), ext1).run()  # type: ignore[arg-type]
+    assert cfg1.output_dir == tmp_path / "The Lost Mines of Phandelver Soundtrack"
+
+    plan1 = build_sync_plan(cfg1, playlist_data, ext1)
+    assert plan1.albums[0].album_dir == tmp_path / "The Lost Mines of Phandelver Soundtrack"
+    assert plan1.albums[0].tracks[0].mp3_path == (
+        tmp_path / "The Lost Mines of Phandelver Soundtrack" / "01 - Heroes on the Road.mp3"
+    )
+
+    # 2. Playlist with Artist Override -> <Base>\Connor Ragas\<Playlist>\01 - Heroes on the Road.mp3
+    cfg2 = SyncConfig(
+        channel_url="https://www.youtube.com/playlist?list=PL_DND",
+        output_dir=tmp_path,
+        artist_name="Connor Ragas",
+        auto_output_dir=True,
+        auto_artist_name=False,
+        dry_run=True,
+    )
+    ext2 = ExternalMetadataProvider(cfg2)
+    ext2.catalog = ExternalCatalog()
+    ext2.load_or_refresh = lambda force_refresh=False: ext2.catalog  # type: ignore[method-assign]
+    CatalogSyncRunner(cfg2, StubYT(), ext2).run()  # type: ignore[arg-type]
+    assert cfg2.output_dir == tmp_path / "Connor Ragas" / "The Lost Mines of Phandelver Soundtrack"
+
+    # 3. Does not duplicate if output_dir already ends in the playlist name
+    existing_target = tmp_path / "The Lost Mines of Phandelver Soundtrack"
+    cfg3 = SyncConfig(
+        channel_url="https://www.youtube.com/playlist?list=PL_DND",
+        output_dir=existing_target,
+        artist_name="",
+        auto_output_dir=True,
+        auto_artist_name=True,
+        dry_run=True,
+    )
+    ext3 = ExternalMetadataProvider(cfg3)
+    ext3.catalog = ExternalCatalog()
+    ext3.load_or_refresh = lambda force_refresh=False: ext3.catalog  # type: ignore[method-assign]
+    CatalogSyncRunner(cfg3, StubYT(), ext3).run()  # type: ignore[arg-type]
+    assert cfg3.output_dir == existing_target

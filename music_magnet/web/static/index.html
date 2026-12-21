@@ -21,21 +21,21 @@
       </div>
 
       <nav class="nav-tabs" role="tablist">
-        <button class="nav-tab active" data-tab="sync" role="tab" aria-selected="true">Grab &amp; Sync</button>
-        <button class="nav-tab" data-tab="library" role="tab" aria-selected="false">Library &amp; AIMP</button>
+        <button class="nav-tab active" data-tab="sync" role="tab" aria-selected="true" data-tooltip="Configure a YouTube URL, choose audio/video formats, and run incremental syncs.">Grab &amp; Sync</button>
+        <button class="nav-tab" data-tab="library" role="tab" aria-selected="false" data-tooltip="Browse your downloaded archives, album artwork, and queue or play tracks directly in AIMP.">Library &amp; AIMP</button>
       </nav>
 
       <div class="topbar-right">
         <div class="env-pills" id="envPills">
-          <span class="pill" id="pillYtdlp" title="Checking yt-dlp...">yt-dlp</span>
-          <span class="pill" id="pillFfmpeg" title="Checking ffmpeg...">FFmpeg</span>
-          <span class="pill" id="pillAimp" title="Checking AIMP...">AIMP</span>
+          <span class="pill" id="pillYtdlp" data-tooltip="Checking yt-dlp status...">yt-dlp</span>
+          <span class="pill" id="pillFfmpeg" data-tooltip="Checking FFmpeg status...">FFmpeg</span>
+          <span class="pill" id="pillAimp" data-tooltip="Checking AIMP player status...">AIMP</span>
         </div>
 
         <div class="theme-switcher" role="group" aria-label="Theme">
-          <button class="theme-btn active" data-theme-choice="aimp" title="AIMP Studio Theme">AIMP</button>
-          <button class="theme-btn" data-theme-choice="win11-dark" title="Windows 11 Dark Theme">Win 11 Dark</button>
-          <button class="theme-btn" data-theme-choice="win11-light" title="Windows 11 Light Theme">Win 11 Light</button>
+          <button class="theme-btn active" data-theme-choice="aimp" data-tooltip="Switch to the AIMP Studio dark charcoal &amp; amber theme.">AIMP</button>
+          <button class="theme-btn" data-theme-choice="win11-dark" data-tooltip="Switch to the Windows 11 Dark Fluent theme.">Win 11 Dark</button>
+          <button class="theme-btn" data-theme-choice="win11-light" data-tooltip="Switch to the Windows 11 Light Fluent theme.">Win 11 Light</button>
         </div>
       </div>
     </header>
@@ -51,10 +51,13 @@
             <div class="card">
               <div class="card-header">
                 <h2>YouTube Source</h2>
-                <span class="source-badge hidden" id="sourceBadge">Channel</span>
+                <span class="source-badge hidden" id="sourceBadge" data-tooltip="Detected YouTube source type based on the pasted URL.">Channel</span>
               </div>
               <div class="card-body">
-                <label class="field-label" for="inputUrl">Channel / Artist Page, Playlist, or Video URL</label>
+                <label class="field-label" for="inputUrl">
+                  Channel / Artist Page, Playlist, or Video URL
+                  <span class="info-tip" tabindex="0" data-tooltip="Paste any YouTube or YouTube Music URL: an artist/channel page (@Handle, /channel/UC...), a playlist (playlist?list=...), or a single video/short (watch?v=..., youtu.be/...).">?</span>
+                </label>
                 <div class="input-row">
                   <input
                     id="inputUrl"
@@ -62,13 +65,16 @@
                     placeholder="https://www.youtube.com/@Artist  or  playlist?list=...  or  watch?v=..."
                     autocomplete="off"
                   />
-                  <button class="btn btn-secondary" id="btnPreview" type="button">Preview</button>
+                  <button class="btn btn-secondary" id="btnPreview" type="button" data-tooltip="Scan the YouTube URL and show detected artist, folder path, and track/video counts without downloading any media files.">Preview</button>
                 </div>
 
                 <div class="field-inline">
                   <div class="field-grow">
-                    <label class="field-label" for="inputArtist">Artist / Label Override <span class="muted">(optional — auto-detected)</span></label>
-                    <input id="inputArtist" type="text" placeholder="Leave blank to auto-detect from YouTube" />
+                    <label class="field-label" for="inputArtist">
+                      Artist Name Override <span class="muted">(optional — auto-detected)</span>
+                      <span class="info-tip" tabindex="0" data-tooltip="Sets the Artist name only (e.g. Connor Ragas) for MP3 ID3 tags, iTunes/Deezer/MusicBrainz matching, and folder grouping. Do not enter a folder path here — leave blank to auto-detect from YouTube.">?</span>
+                    </label>
+                    <input id="inputArtist" type="text" placeholder="e.g. Connor Ragas (leave blank to auto-detect)" />
                   </div>
                 </div>
 
@@ -82,11 +88,11 @@
                     <span class="tag" id="previewType">channel</span>
                   </div>
                   <div class="stat-strip">
-                    <div class="stat-chip"><span class="stat-num" id="prevReleases">0</span><span class="stat-lbl">Releases</span></div>
-                    <div class="stat-chip"><span class="stat-num" id="prevTracks">0</span><span class="stat-lbl">Tracks</span></div>
-                    <div class="stat-chip"><span class="stat-num" id="prevSingles">0</span><span class="stat-lbl">Singles</span></div>
-                    <div class="stat-chip"><span class="stat-num" id="prevVideos">0</span><span class="stat-lbl">Videos</span></div>
-                    <div class="stat-chip"><span class="stat-num" id="prevShorts">0</span><span class="stat-lbl">Shorts</span></div>
+                    <div class="stat-chip" data-tooltip="Albums or playlists found for MP3 archiving."><span class="stat-num" id="prevReleases">0</span><span class="stat-lbl">Releases</span></div>
+                    <div class="stat-chip" data-tooltip="Total MP3 audio tracks across all releases."><span class="stat-num" id="prevTracks">0</span><span class="stat-lbl">Tracks</span></div>
+                    <div class="stat-chip" data-tooltip="Standalone songs not belonging to an album (saved in Singles/)."><span class="stat-num" id="prevSingles">0</span><span class="stat-lbl">Singles</span></div>
+                    <div class="stat-chip" data-tooltip="Full MP4 videos available to download into Videos/."><span class="stat-num" id="prevVideos">0</span><span class="stat-lbl">Videos</span></div>
+                    <div class="stat-chip" data-tooltip="YouTube Shorts available to download into Shorts/."><span class="stat-num" id="prevShorts">0</span><span class="stat-lbl">Shorts</span></div>
                   </div>
                 </div>
               </div>
@@ -98,30 +104,38 @@
                 <h2>Destination &amp; Cookies</h2>
               </div>
               <div class="card-body">
-                <label class="field-label" for="inputOutputDir">Destination Folder</label>
+                <label class="field-label" for="inputOutputDir">
+                  Destination Folder
+                  <span class="info-tip" tabindex="0" data-tooltip="Base folder where Music Magnet stores downloaded MP3s, MP4s, artwork, lyrics, and .m3u8 playlists. Works with local folders or Google Drive for Desktop synced folders.">?</span>
+                </label>
                 <div class="input-row">
                   <input id="inputOutputDir" type="text" placeholder="C:\Users\you\Music" />
-                  <button class="btn btn-secondary" id="btnBrowseOutput" type="button">Browse…</button>
-                  <button class="btn btn-ghost" id="btnOpenOutput" type="button" title="Open in Explorer">Open</button>
+                  <button class="btn btn-secondary" id="btnBrowseOutput" type="button" data-tooltip="Choose a destination folder using the Windows Explorer dialog.">Browse…</button>
+                  <button class="btn btn-ghost" id="btnOpenOutput" type="button" data-tooltip="Open the current destination folder in Windows Explorer.">Open</button>
                 </div>
                 <label class="checkbox-row">
                   <input id="chkAutoSubfolder" type="checkbox" checked />
-                  <span>Auto-create subfolder for detected Artist / Playlist name</span>
+                  <span>Auto-create subfolder for Artist / Playlist</span>
+                  <span class="info-tip" tabindex="0" data-tooltip="When checked: Playlists save directly into <Destination>\<Playlist>\ (or <Destination>\<Artist Override>\<Playlist>\). Artist channels save into <Destination>\<Artist>\Releases\<Album>\. Uncheck to save directly into the exact Destination Folder above.">?</span>
                 </label>
+                <div class="path-preview muted small" id="pathPreview"></div>
 
                 <div class="divider"></div>
 
-                <label class="field-label">YouTube Cookies <span class="muted">(for Premium audio &amp; liked tracks)</span></label>
+                <label class="field-label">
+                  YouTube Cookies <span class="muted">(for Premium audio &amp; liked tracks)</span>
+                  <span class="info-tip" tabindex="0" data-tooltip="Optional YouTube authentication. Enables higher-bitrate YouTube Premium audio streams (when available on your account) and records which tracks you've liked.">?</span>
+                </label>
                 <div class="segmented" id="cookiesModeGroup">
-                  <button type="button" class="seg-btn active" data-cookies-mode="none">None</button>
-                  <button type="button" class="seg-btn" data-cookies-mode="file">cookies.txt File</button>
-                  <button type="button" class="seg-btn" data-cookies-mode="browser">From Browser</button>
+                  <button type="button" class="seg-btn active" data-cookies-mode="none" data-tooltip="Download public YouTube streams without signing in.">None</button>
+                  <button type="button" class="seg-btn" data-cookies-mode="file" data-tooltip="Use an exported Netscape-format cookies.txt file (recommended for Chrome on Windows).">cookies.txt File</button>
+                  <button type="button" class="seg-btn" data-cookies-mode="browser" data-tooltip="Read cookies directly from a local browser profile (works best with Firefox on Windows).">From Browser</button>
                 </div>
 
                 <div class="cookies-panel hidden" id="cookiesFilePanel">
                   <div class="input-row">
                     <input id="inputCookiesFile" type="text" placeholder="Path to exported cookies.txt" />
-                    <button class="btn btn-secondary" id="btnBrowseCookies" type="button">Browse…</button>
+                    <button class="btn btn-secondary" id="btnBrowseCookies" type="button" data-tooltip="Browse for your exported Netscape-format cookies.txt file.">Browse…</button>
                   </div>
                   <div class="cookie-status muted small" id="cookieStatus"></div>
                   <details class="help-tip">
@@ -132,7 +146,7 @@
 
                 <div class="cookies-panel hidden" id="cookiesBrowserPanel">
                   <label class="field-label" for="selectCookiesBrowser">Browser Profile</label>
-                  <select id="selectCookiesBrowser">
+                  <select id="selectCookiesBrowser" data-tooltip="Choose which installed browser yt-dlp should read YouTube session cookies from.">
                     <option value="firefox">Firefox (recommended on Windows)</option>
                     <option value="brave">Brave</option>
                     <option value="edge">Microsoft Edge</option>
@@ -150,44 +164,47 @@
                 <h2>Content &amp; Format</h2>
               </div>
               <div class="card-body">
-                <label class="field-label">What to Download</label>
+                <label class="field-label">
+                  What to Download
+                  <span class="info-tip" tabindex="0" data-tooltip="Quick presets that toggle MP3 audio and MP4 video categories below. Pick Custom (or click any chip) to mix and match.">?</span>
+                </label>
                 <div class="preset-grid" id="contentPresetGroup">
-                  <button type="button" class="preset-btn active" data-preset="everything">
+                  <button type="button" class="preset-btn active" data-preset="everything" data-tooltip="Download all MP3 audio tracks (Releases &amp; Singles) AND all MP4 videos and Shorts.">
                     <span class="preset-title">Everything</span>
                     <span class="preset-sub">All MP3 + MP4</span>
                   </button>
-                  <button type="button" class="preset-btn" data-preset="audio">
+                  <button type="button" class="preset-btn" data-preset="audio" data-tooltip="Download tagged MP3 audio files, cover art, lyrics, and .m3u8 playlists only — skips MP4 video downloads.">
                     <span class="preset-title">All Audio</span>
                     <span class="preset-sub">MP3s only</span>
                   </button>
-                  <button type="button" class="preset-btn" data-preset="video">
+                  <button type="button" class="preset-btn" data-preset="video" data-tooltip="Download full MP4 videos, Shorts, thumbnails, and SRT subtitles only — skips MP3 extraction.">
                     <span class="preset-title">All Video</span>
                     <span class="preset-sub">MP4s only</span>
                   </button>
-                  <button type="button" class="preset-btn" data-preset="custom">
+                  <button type="button" class="preset-btn" data-preset="custom" data-tooltip="Manually pick which content types to download using the toggle chips below.">
                     <span class="preset-title">Custom</span>
                     <span class="preset-sub">Pick types</span>
                   </button>
                 </div>
 
                 <div class="toggle-grid">
-                  <label class="toggle-chip">
+                  <label class="toggle-chip" data-tooltip="Download album/playlist tracks as tagged MP3 files with artwork and lyrics.">
                     <input type="checkbox" id="chkReleases" checked />
                     <span>Releases (MP3)</span>
                   </label>
-                  <label class="toggle-chip">
+                  <label class="toggle-chip" data-tooltip="Download standalone songs not in an album as MP3 files inside Singles/.">
                     <input type="checkbox" id="chkSingles" checked />
                     <span>Singles (MP3)</span>
                   </label>
-                  <label class="toggle-chip">
+                  <label class="toggle-chip" data-tooltip="Download full-length YouTube videos as MP4 files inside Videos/.">
                     <input type="checkbox" id="chkVideos" checked />
                     <span>Videos (MP4)</span>
                   </label>
-                  <label class="toggle-chip">
+                  <label class="toggle-chip" data-tooltip="Download YouTube Shorts as MP4 files inside Shorts/.">
                     <input type="checkbox" id="chkShorts" checked />
                     <span>Shorts (MP4)</span>
                   </label>
-                  <label class="toggle-chip">
+                  <label class="toggle-chip" data-tooltip="Also extract MP3 audio tracks from YouTube Shorts into Singles/.">
                     <input type="checkbox" id="chkShortsAudio" />
                     <span>Shorts Audio (MP3)</span>
                   </label>
@@ -195,7 +212,10 @@
 
                 <div class="field-inline">
                   <div class="field-half">
-                    <label class="field-label" for="selectBitrate">MP3 Bitrate</label>
+                    <label class="field-label" for="selectBitrate">
+                      MP3 Bitrate
+                      <span class="info-tip" tabindex="0" data-tooltip="Target MP3 encoding bitrate passed to FFmpeg. 320 kbps gives maximum audio quality; 192 kbps saves storage space.">?</span>
+                    </label>
                     <select id="selectBitrate">
                       <option value="320K" selected>320 kbps (Best)</option>
                       <option value="256K">256 kbps</option>
@@ -204,7 +224,10 @@
                     </select>
                   </div>
                   <div class="field-half">
-                    <label class="field-label" for="inputLimit">Item Limit <span class="muted">(optional)</span></label>
+                    <label class="field-label" for="inputLimit">
+                      Item Limit <span class="muted">(optional)</span>
+                      <span class="info-tip" tabindex="0" data-tooltip="Stop after processing N items. Useful for testing a new channel or playlist with 2–5 tracks before grabbing the whole catalog.">?</span>
+                    </label>
                     <input id="inputLimit" type="number" min="1" placeholder="All items" />
                   </div>
                 </div>
@@ -212,19 +235,19 @@
                 <details class="advanced-section">
                   <summary>Advanced Sync &amp; Enrichment Options</summary>
                   <div class="advanced-body">
-                    <label class="checkbox-row">
+                    <label class="checkbox-row" data-tooltip="Queries iTunes, Deezer, and MusicBrainz to backfill missing album assignments, track numbers, genres, cover art, ISRC, and UPC codes.">
                       <input type="checkbox" id="chkAssignExternal" checked />
                       <span>Assign missing albums via iTunes, Deezer &amp; MusicBrainz</span>
                     </label>
-                    <label class="checkbox-row">
+                    <label class="checkbox-row" data-tooltip="Re-fetches YouTube views/likes, ratings, and lyrics and re-writes ID3 tags on existing MP3s without re-downloading audio.">
                       <input type="checkbox" id="chkRefreshMeta" />
                       <span>Refresh metadata, ratings, lyrics &amp; re-tag existing MP3s</span>
                     </label>
-                    <label class="checkbox-row">
+                    <label class="checkbox-row" data-tooltip="Ignores the 24-hour external metadata cache and queries iTunes, Deezer, and MusicBrainz fresh.">
                       <input type="checkbox" id="chkRefreshExt" />
                       <span>Force refresh cached external database lookups</span>
                     </label>
-                    <label class="checkbox-row">
+                    <label class="checkbox-row" data-tooltip="Re-downloads existing MP3 and MP4 files from YouTube even if they already exist on disk.">
                       <input type="checkbox" id="chkForceRedownload" />
                       <span>Force re-download existing MP3/MP4 files</span>
                     </label>
@@ -240,26 +263,29 @@
             <div class="card aimp-card">
               <div class="card-header">
                 <div class="header-with-dot">
-                  <span class="status-dot" id="aimpDot"></span>
+                  <span class="status-dot" id="aimpDot" data-tooltip="Green when AIMP.exe is detected and ready."></span>
                   <h2>AIMP Player Link</h2>
                 </div>
                 <div class="header-actions">
-                  <button class="btn btn-sm btn-secondary" id="btnLaunchAimp" type="button">Launch AIMP</button>
+                  <button class="btn btn-sm btn-secondary" id="btnLaunchAimp" type="button" data-tooltip="Open AIMP media player immediately.">Launch AIMP</button>
                 </div>
               </div>
               <div class="card-body">
-                <label class="field-label" for="inputAimpPath">AIMP Executable</label>
+                <label class="field-label" for="inputAimpPath">
+                  AIMP Executable
+                  <span class="info-tip" tabindex="0" data-tooltip="Path to your installed AIMP.exe. Music Magnet auto-detects standard install locations and uses AIMP CLI switches to queue, play, and control playback.">?</span>
+                </label>
                 <div class="input-row">
                   <input id="inputAimpPath" type="text" placeholder="C:\Program Files (x86)\AIMP\AIMP.exe" />
-                  <button class="btn btn-secondary" id="btnBrowseAimp" type="button">Browse…</button>
+                  <button class="btn btn-secondary" id="btnBrowseAimp" type="button" data-tooltip="Locate AIMP.exe on your computer if installed in a custom folder.">Browse…</button>
                 </div>
 
                 <div class="aimp-auto-row">
-                  <label class="checkbox-row">
+                  <label class="checkbox-row" data-tooltip="When enabled, Music Magnet automatically sends the generated .m3u8 playlist to AIMP as soon as a sync finishes.">
                     <input type="checkbox" id="chkAimpAutoSend" checked />
                     <span>Auto-send synced audio (.m3u8) to AIMP when finished</span>
                   </label>
-                  <select id="selectAimpMode" aria-label="AIMP send mode">
+                  <select id="selectAimpMode" aria-label="AIMP send mode" data-tooltip="Choose how AIMP handles sent playlists: /INSERT adds to your active playlist, /ADD_PLAY adds and starts playing, /FILE opens as a playlist.">
                     <option value="insert">Add to Playlist (/INSERT)</option>
                     <option value="add_play">Add &amp; Play (/ADD_PLAY)</option>
                     <option value="open">Open Playlist (/FILE)</option>
@@ -267,8 +293,8 @@
                 </div>
 
                 <div class="btn-row">
-                  <button class="btn btn-secondary" id="btnSendAimpQueue" type="button">Queue Folder in AIMP</button>
-                  <button class="btn btn-secondary" id="btnSendAimpPlay" type="button">Play Folder in AIMP</button>
+                  <button class="btn btn-secondary" id="btnSendAimpQueue" type="button" data-tooltip="Add the current destination folder's .m3u8 playlist (or MP3s) to AIMP's active playlist without interrupting playback.">Queue Folder in AIMP</button>
+                  <button class="btn btn-secondary" id="btnSendAimpPlay" type="button" data-tooltip="Add the current destination folder's .m3u8 playlist (or MP3s) to AIMP and start playing immediately.">Play Folder in AIMP</button>
                 </div>
               </div>
             </div>
@@ -277,14 +303,14 @@
             <div class="card">
               <div class="card-header">
                 <h2>Sync Engine</h2>
-                <span class="phase-tag" id="phaseTag">IDLE</span>
+                <span class="phase-tag" id="phaseTag" data-tooltip="Current status of the background download &amp; enrichment engine.">IDLE</span>
               </div>
               <div class="card-body">
                 <div class="primary-actions">
-                  <button class="btn btn-primary btn-lg" id="btnStartSync" type="button">
+                  <button class="btn btn-primary btn-lg" id="btnStartSync" type="button" data-tooltip="Start incremental download, metadata enrichment, ID3 tagging, and .m3u8 playlist export for the URL above.">
                     <span class="btn-icon">▶</span> Start Sync
                   </button>
-                  <button class="btn btn-danger btn-lg hidden" id="btnStopSync" type="button">
+                  <button class="btn btn-danger btn-lg hidden" id="btnStopSync" type="button" data-tooltip="Gracefully stop syncing after the current track finishes and save catalog progress.">
                     <span class="btn-icon">■</span> Stop
                   </button>
                 </div>
@@ -300,12 +326,12 @@
                 </div>
 
                 <div class="stat-strip hidden" id="resultStrip">
-                  <div class="stat-chip"><span class="stat-num" id="resReleases">0</span><span class="stat-lbl">Releases</span></div>
-                  <div class="stat-chip"><span class="stat-num" id="resTracks">0</span><span class="stat-lbl">Tracks</span></div>
-                  <div class="stat-chip"><span class="stat-num" id="resSingles">0</span><span class="stat-lbl">Singles</span></div>
-                  <div class="stat-chip"><span class="stat-num" id="resVideos">0</span><span class="stat-lbl">Videos</span></div>
-                  <div class="stat-chip"><span class="stat-num" id="resShorts">0</span><span class="stat-lbl">Shorts</span></div>
-                  <div class="stat-chip"><span class="stat-num" id="resErrors">0</span><span class="stat-lbl">Errors</span></div>
+                  <div class="stat-chip" data-tooltip="Albums/releases archived in this sync."><span class="stat-num" id="resReleases">0</span><span class="stat-lbl">Releases</span></div>
+                  <div class="stat-chip" data-tooltip="Album/playlist MP3 tracks archived."><span class="stat-num" id="resTracks">0</span><span class="stat-lbl">Tracks</span></div>
+                  <div class="stat-chip" data-tooltip="Standalone MP3 singles archived."><span class="stat-num" id="resSingles">0</span><span class="stat-lbl">Singles</span></div>
+                  <div class="stat-chip" data-tooltip="Full MP4 videos archived."><span class="stat-num" id="resVideos">0</span><span class="stat-lbl">Videos</span></div>
+                  <div class="stat-chip" data-tooltip="YouTube Shorts archived."><span class="stat-num" id="resShorts">0</span><span class="stat-lbl">Shorts</span></div>
+                  <div class="stat-chip" data-tooltip="Items that failed during this run (see log below)."><span class="stat-num" id="resErrors">0</span><span class="stat-lbl">Errors</span></div>
                 </div>
               </div>
             </div>
@@ -314,7 +340,7 @@
             <div class="card console-card">
               <div class="card-header">
                 <h2>Live Output Log</h2>
-                <button class="btn btn-sm btn-ghost" id="btnClearLogs" type="button">Clear</button>
+                <button class="btn btn-sm btn-ghost" id="btnClearLogs" type="button" data-tooltip="Clear the on-screen log viewer (does not delete any downloaded files).">Clear</button>
               </div>
               <div class="console-body" id="consoleLog">
                 <div class="log-line muted">Waiting for sync command...</div>
@@ -330,7 +356,7 @@
           <aside class="card library-sidebar">
             <div class="card-header">
               <h2>Recent Archives</h2>
-              <button class="btn btn-sm btn-secondary" id="btnBrowseCatalog" type="button">Open…</button>
+              <button class="btn btn-sm btn-secondary" id="btnBrowseCatalog" type="button" data-tooltip="Open any existing Music Magnet archive folder containing catalog.json.">Open…</button>
             </div>
             <div class="recent-list" id="recentList">
               <div class="empty-state">No archives synced yet. Run a sync or click Open… to load an existing folder with <code>catalog.json</code>.</div>
@@ -344,9 +370,9 @@
                 <div class="muted small" id="libSubtitle">Select a recent archive or open a folder to browse tracks and send directly to AIMP.</div>
               </div>
               <div class="header-actions" id="libActions">
-                <button class="btn btn-sm btn-secondary hidden" id="btnLibQueueAll" type="button">Queue All in AIMP</button>
-                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAll" type="button">Play All in AIMP</button>
-                <button class="btn btn-sm btn-ghost hidden" id="btnLibOpenDir" type="button">Open Folder</button>
+                <button class="btn btn-sm btn-secondary hidden" id="btnLibQueueAll" type="button" data-tooltip="Queue every audio track in this archive into AIMP.">Queue All in AIMP</button>
+                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAll" type="button" data-tooltip="Queue and immediately play this archive in AIMP.">Play All in AIMP</button>
+                <button class="btn btn-sm btn-ghost hidden" id="btnLibOpenDir" type="button" data-tooltip="Open this archive folder in Windows Explorer.">Open Folder</button>
               </div>
             </div>
             <div class="library-content" id="libraryContent">
@@ -360,11 +386,11 @@
     <!-- Bottom AIMP-Inspired Transport & Status Bar -->
     <footer class="transport-bar">
       <div class="transport-controls">
-        <button class="transport-btn" data-aimp-ctrl="prev" title="AIMP Previous">⏮</button>
-        <button class="transport-btn transport-play" data-aimp-ctrl="play" title="AIMP Play">▶</button>
-        <button class="transport-btn" data-aimp-ctrl="pause" title="AIMP Pause">⏸</button>
-        <button class="transport-btn" data-aimp-ctrl="stop" title="AIMP Stop">■</button>
-        <button class="transport-btn" data-aimp-ctrl="next" title="AIMP Next">⏭</button>
+        <button class="transport-btn" data-aimp-ctrl="prev" data-tooltip="AIMP: Previous track (/PREV)">⏮</button>
+        <button class="transport-btn transport-play" data-aimp-ctrl="play" data-tooltip="AIMP: Play (/PLAY)">▶</button>
+        <button class="transport-btn" data-aimp-ctrl="pause" data-tooltip="AIMP: Pause (/PAUSE)">⏸</button>
+        <button class="transport-btn" data-aimp-ctrl="stop" data-tooltip="AIMP: Stop (/STOP)">■</button>
+        <button class="transport-btn" data-aimp-ctrl="next" data-tooltip="AIMP: Next track (/NEXT)">⏭</button>
       </div>
 
       <div class="transport-status">
@@ -377,13 +403,14 @@
       </div>
 
       <div class="transport-right">
-        <button class="transport-link" id="btnFooterOpenOut" type="button">Open Folder</button>
-        <span class="version-badge" id="versionBadge">v1.0.2</span>
+        <button class="transport-link" id="btnFooterOpenOut" type="button" data-tooltip="Open the active destination folder in Windows Explorer.">Open Folder</button>
+        <span class="version-badge" id="versionBadge" data-tooltip="Music Magnet version">v1.0.3</span>
       </div>
     </footer>
   </div>
 
   <div class="toast-container" id="toastContainer"></div>
+  <div id="mmTooltip" class="mm-tooltip" role="tooltip" aria-hidden="true"></div>
   <script src="/static/app.js"></script>
 </body>
 </html>

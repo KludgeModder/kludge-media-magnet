@@ -9,7 +9,97 @@
     job: {},
     selectedCatalogDir: "",
     activeTab: "sync",
+    detectedSourceType: "",
   };
+
+  /* ---------------- Custom Themed Tooltip Engine ---------------- */
+  const tooltipEl = $("mmTooltip");
+  let tooltipTarget = null;
+  let tooltipTimer = null;
+
+  function positionTooltip(target) {
+    const rect = target.getBoundingClientRect();
+    const tipRect = tooltipEl.getBoundingClientRect();
+    const margin = 8;
+    let top = rect.top - tipRect.height - margin;
+    if (top < 6) {
+      top = rect.bottom + margin;
+    }
+    let left = rect.left + rect.width / 2 - tipRect.width / 2;
+    left = Math.max(8, Math.min(window.innerWidth - tipRect.width - 8, left));
+    tooltipEl.style.top = `${Math.round(top)}px`;
+    tooltipEl.style.left = `${Math.round(left)}px`;
+  }
+
+  function showTooltip(target) {
+    const text = target && target.getAttribute("data-tooltip");
+    if (!text) return;
+    tooltipTarget = target;
+    tooltipEl.textContent = text;
+    tooltipEl.setAttribute("aria-hidden", "false");
+    tooltipEl.classList.add("visible");
+    positionTooltip(target);
+  }
+
+  function hideTooltip() {
+    clearTimeout(tooltipTimer);
+    tooltipTarget = null;
+    tooltipEl.classList.remove("visible");
+    tooltipEl.setAttribute("aria-hidden", "true");
+  }
+
+  document.addEventListener("pointerover", (ev) => {
+    const target = ev.target.closest("[data-tooltip]");
+    if (!target) return;
+    if (target === tooltipTarget) return;
+    clearTimeout(tooltipTimer);
+    tooltipTimer = setTimeout(() => showTooltip(target), 260);
+  });
+
+  document.addEventListener("pointerout", (ev) => {
+    if (!tooltipTarget) return;
+    const related = ev.relatedTarget;
+    if (related && tooltipTarget.contains(related)) return;
+    hideTooltip();
+  });
+
+  document.addEventListener("focusin", (ev) => {
+    const target = ev.target.closest("[data-tooltip]");
+    if (target) showTooltip(target);
+  });
+
+  document.addEventListener("focusout", hideTooltip);
+  document.addEventListener("pointerdown", hideTooltip);
+  window.addEventListener("scroll", hideTooltip, true);
+
+  /* ---------------- Live Destination Path Preview ---------------- */
+  function updatePathPreview() {
+    const el = $("pathPreview");
+    if (!el) return;
+    const base = ($("inputOutputDir").value.trim() || "<Destination>").replace(/[\\/]+$/, "");
+    const autoSub = $("chkAutoSubfolder").checked;
+    const artist = $("inputArtist").value.trim();
+    const st = state.detectedSourceType;
+
+    let preview = base;
+    if (autoSub) {
+      if (st === "playlist") {
+        preview = artist ? `${base}\\${artist}\\<Playlist>\\` : `${base}\\<Playlist>\\`;
+      } else if (st === "video") {
+        preview = `${base}\\${artist || "<Artist>"}\\Singles\\`;
+      } else {
+        preview = `${base}\\${artist || "<Artist / Playlist>"}\\`;
+      }
+    } else {
+      preview = `${base}\\`;
+    }
+    el.textContent = `Target path: ${preview}`;
+  }
+
+  ["inputOutputDir", "inputArtist", "chkAutoSubfolder"].forEach((id) => {
+    $(id).addEventListener("input", updatePathPreview);
+    $(id).addEventListener("change", updatePathPreview);
+  });
 
   /* ---------------- Toast Helper ---------------- */
   function toast(message, isError = false) {
@@ -176,20 +266,27 @@
     const val = $("inputUrl").value.trim();
     if (!val) {
       $("sourceBadge").classList.add("hidden");
+      state.detectedSourceType = "";
+      updatePathPreview();
       return;
     }
     classifyTimer = setTimeout(async () => {
       try {
         const res = await api(`/api/classify?url=${encodeURIComponent(val)}`);
         if (res.valid && res.source_type) {
+          state.detectedSourceType = res.source_type;
           const labels = { channel: "Artist / Channel", playlist: "Playlist", video: "Single Video" };
           $("sourceBadge").textContent = labels[res.source_type] || res.source_type;
           $("sourceBadge").classList.remove("hidden");
         } else {
+          state.detectedSourceType = "";
           $("sourceBadge").classList.add("hidden");
         }
+        updatePathPreview();
       } catch {
+        state.detectedSourceType = "";
         $("sourceBadge").classList.add("hidden");
+        updatePathPreview();
       }
     }, 250);
   });
@@ -206,6 +303,7 @@
       });
       if (res.path) {
         $("inputOutputDir").value = res.path;
+        updatePathPreview();
         api("/api/settings", { method: "POST", body: JSON.stringify({ output_dir: res.path }) }).catch(() => {});
       }
     } catch (err) {
@@ -429,7 +527,8 @@
       const el = $(id);
       el.classList.toggle("ok", Boolean(obj && obj.ok));
       el.classList.toggle("err", Boolean(obj && !obj.ok));
-      el.title = (obj && obj.path) || `${label} not detected`;
+      const tip = obj && obj.ok ? `${label} ready: ${obj.path}` : `${label} not detected — check installation.`;
+      el.setAttribute("data-tooltip", tip);
     };
     setPill("pillYtdlp", env.ytdlp, "yt-dlp");
     setPill("pillFfmpeg", env.ffmpeg, "FFmpeg");
@@ -530,8 +629,8 @@
         <div class="recent-path"></div>
         <div class="muted small" style="margin-bottom:6px;">${counts}</div>
         <div class="recent-actions">
-          <button type="button" class="btn btn-sm btn-secondary act-load">Use URL</button>
-          <button type="button" class="btn btn-sm btn-secondary act-aimp">Play in AIMP</button>
+          <button type="button" class="btn btn-sm btn-secondary act-load" data-tooltip="Load this archive's URL and destination folder into the Grab &amp; Sync tab.">Use URL</button>
+          <button type="button" class="btn btn-sm btn-secondary act-aimp" data-tooltip="Send this archive's playlist to AIMP and start playing.">Play in AIMP</button>
         </div>
       `;
       el.querySelector(".recent-title").textContent = item.artist || "Archive";
@@ -546,6 +645,7 @@
         $("inputUrl").value = item.url || "";
         $("inputOutputDir").value = item.output_dir || "";
         $("chkAutoSubfolder").checked = false;
+        updatePathPreview();
         document.querySelector('.nav-tab[data-tab="sync"]').click();
         toast("Loaded archive into Sync tab.");
       });
@@ -603,8 +703,8 @@
               <div class="album-meta"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm btn-secondary alb-queue">Queue</button>
-              <button type="button" class="btn btn-sm btn-primary alb-play">Play</button>
+              <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all tracks in this album to AIMP's active playlist.">Queue</button>
+              <button type="button" class="btn btn-sm btn-primary alb-play" data-tooltip="Add and immediately play this album in AIMP.">Play</button>
             </div>
           </div>
           <table class="track-table"><tbody></tbody></table>
@@ -628,8 +728,8 @@
             <td class="track-title"></td>
             <td class="track-dur">${fmtDuration(full.duration_sec)}</td>
             <td class="track-actions">
-              <button type="button" class="btn btn-sm btn-ghost tr-q">+ AIMP</button>
-              <button type="button" class="btn btn-sm btn-secondary tr-p">▶</button>
+              <button type="button" class="btn btn-sm btn-ghost tr-q" data-tooltip="Add this track to AIMP's active playlist.">+ AIMP</button>
+              <button type="button" class="btn btn-sm btn-secondary tr-p" data-tooltip="Play this track immediately in AIMP.">▶</button>
             </td>
           `;
           row.querySelector(".track-title").textContent = tr.title || "Untitled";
@@ -658,8 +758,8 @@
               <div class="album-meta">${singles.length} standalone track(s)</div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm btn-secondary alb-queue">Queue</button>
-              <button type="button" class="btn btn-sm btn-primary alb-play">Play</button>
+              <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all tracks in this album to AIMP's active playlist.">Queue</button>
+              <button type="button" class="btn btn-sm btn-primary alb-play" data-tooltip="Add and immediately play this album in AIMP.">Play</button>
             </div>
           </div>
           <table class="track-table"><tbody></tbody></table>
@@ -679,8 +779,8 @@
             <td class="track-title"></td>
             <td class="track-dur">${fmtDuration(s.duration_sec)}</td>
             <td class="track-actions">
-              <button type="button" class="btn btn-sm btn-ghost tr-q">+ AIMP</button>
-              <button type="button" class="btn btn-sm btn-secondary tr-p">▶</button>
+              <button type="button" class="btn btn-sm btn-ghost tr-q" data-tooltip="Add this track to AIMP's active playlist.">+ AIMP</button>
+              <button type="button" class="btn btn-sm btn-secondary tr-p" data-tooltip="Play this track immediately in AIMP.">▶</button>
             </td>
           `;
           row.querySelector(".track-title").textContent = s.title || "Untitled";
@@ -747,6 +847,7 @@
     $("chkAimpAutoSend").checked = s.aimp_auto_send !== false;
     $("selectAimpMode").value = s.aimp_send_mode || "insert";
     renderRecent(s.recent || []);
+    updatePathPreview();
   }
 
   async function refreshStateOnly() {
