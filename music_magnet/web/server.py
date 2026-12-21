@@ -6,8 +6,10 @@ import argparse
 import asyncio
 import json
 import logging
+import mimetypes
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -17,7 +19,7 @@ from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
@@ -678,6 +680,46 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
         if not p or not p.is_file() or p.suffix.lower() not in {".jpg", ".jpeg", ".png", ".webp"}:
             raise HTTPException(status_code=404, detail="Image not found.")
         return FileResponse(p)
+
+    @app.get("/api/media")
+    def api_media(path: str = Query("")) -> FileResponse:
+        p = Path(path.strip()).expanduser() if path.strip() else None
+        allowed = {".mp4", ".webm", ".mkv", ".mov", ".mp3", ".m4a"}
+        if not p or not p.is_file() or p.suffix.lower() not in allowed:
+            raise HTTPException(status_code=404, detail="Media file not found.")
+        media_type, _ = mimetypes.guess_type(str(p))
+        return FileResponse(p, media_type=media_type or "application/octet-stream")
+
+    @app.get("/api/subtitles")
+    def api_subtitles(path: str = Query("")) -> PlainTextResponse:
+        p = Path(path.strip()).expanduser() if path.strip() else None
+        if not p or not p.is_file() or p.suffix.lower() not in {".srt", ".vtt"}:
+            raise HTTPException(status_code=404, detail="Subtitle file not found.")
+        raw = p.read_text(encoding="utf-8", errors="replace")
+        if p.suffix.lower() == ".vtt":
+            vtt = raw
+        else:
+            # Convert SRT timestamps (HH:MM:SS,mmm -> HH:MM:SS.mmm) to WebVTT
+            converted = re.sub(
+                r"(\d{2}:\d{2}:\d{2}),(\d{3})\s*-->\s*(\d{2}:\d{2}:\d{2}),(\d{3})",
+                r"\1.\2 --> \3.\4",
+                raw,
+            )
+            vtt = "WEBVTT\n\n" + converted.lstrip("\ufeff")
+        return PlainTextResponse(vtt, media_type="text/vtt; charset=utf-8")
+
+    @app.post("/api/open-file")
+    def api_open_file(req: OpenFolderRequest) -> dict[str, Any]:
+        target = Path(req.path.strip()).expanduser()
+        if not target.is_file():
+            raise HTTPException(status_code=404, detail=f"File does not exist: {target}")
+        if os.name == "nt":
+            os.startfile(str(target))  # type: ignore[attr-defined]
+        elif sys.platform == "darwin":
+            subprocess.Popen(["open", str(target)])
+        else:
+            subprocess.Popen(["xdg-open", str(target)])
+        return {"opened": str(target)}
 
     @app.post("/api/aimp/send")
     def api_aimp_send(req: AIMPSendRequest) -> dict[str, Any]:

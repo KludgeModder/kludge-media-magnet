@@ -20,6 +20,8 @@ def test_web_app_serves_ui_assets_and_settings(tmp_path):
     assert 'id="mmTooltip"' in resp.text
     assert "data-tooltip=" in resp.text
     assert 'id="pathPreview"' in resp.text
+    assert 'id="videoPlayer"' in resp.text
+    assert 'id="libFilterBar"' in resp.text
 
     svg_resp = client.get("/assets/music_magnet.svg")
     assert svg_resp.status_code == 200
@@ -73,6 +75,39 @@ def test_web_app_cookies_check_and_catalog_endpoint(tmp_path):
     health = client.get("/api/health")
     assert health.status_code == 200
     assert health.json()["ok"] is True
+
+
+def test_web_app_media_streaming_and_subtitles(tmp_path):
+    settings_file = tmp_path / "ui_settings.json"
+    app = create_app(settings_path=settings_file, allow_auto_shutdown=False)
+    client = TestClient(app)
+
+    mp4_file = tmp_path / "ambient.mp4"
+    mp4_file.write_bytes(b"0123456789abcdef" * 4)
+
+    # Full media fetch + Byte-Range seeking
+    full = client.get("/api/media", params={"path": str(mp4_file)})
+    assert full.status_code == 200
+    assert full.content == b"0123456789abcdef" * 4
+
+    partial = client.get("/api/media", params={"path": str(mp4_file)}, headers={"Range": "bytes=0-15"})
+    assert partial.status_code == 206
+    assert partial.content == b"0123456789abcdef"
+
+    # Blocks non-media file extensions
+    secret = tmp_path / "notes.txt"
+    secret.write_text("not media", encoding="utf-8")
+    blocked = client.get("/api/media", params={"path": str(secret)})
+    assert blocked.status_code == 404
+
+    # SRT -> WebVTT conversion for HTML5 <track>
+    srt_file = tmp_path / "ambient.srt"
+    srt_file.write_text("1\n00:00:01,250 --> 00:00:03,500\nWelcome to Phandalin\n", encoding="utf-8")
+    vtt = client.get("/api/subtitles", params={"path": str(srt_file)})
+    assert vtt.status_code == 200
+    assert vtt.text.startswith("WEBVTT")
+    assert "00:00:01.250 --> 00:00:03.500" in vtt.text
+    assert "Welcome to Phandalin" in vtt.text
 
 
 def test_server_lifecycle_graceful_two_way_shutdown():

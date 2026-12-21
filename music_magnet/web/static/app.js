@@ -10,6 +10,12 @@
     selectedCatalogDir: "",
     activeTab: "sync",
     detectedSourceType: "",
+    libFilter: "all",
+    videoQueue: [],
+    videoIndex: -1,
+    videoLoop: false,
+    videoAutoNext: true,
+    currentCatalog: null,
   };
 
   /* ---------------- Custom Themed Tooltip Engine ---------------- */
@@ -657,35 +663,211 @@
     });
   }
 
-  async function loadCatalog(outputDir) {
-    if (!outputDir) return;
-    state.selectedCatalogDir = outputDir;
-    renderRecent(state.settings.recent || []);
+  /* ---------------- Built-in Video & Shorts Player ---------------- */
+  const videoEl = $("videoPlayer");
+
+  function syncVideoToggleUI() {
+    videoEl.loop = state.videoLoop;
+    $("btnVpLoop").classList.toggle("active-toggle", state.videoLoop);
+    $("btnVpAutoNext").classList.toggle("active-toggle", state.videoAutoNext);
+  }
+
+  function highlightPlayingVideoRow() {
+    const activeItem = state.videoQueue[state.videoIndex];
+    const activePath = activeItem ? activeItem.mp4 : "";
+    document.querySelectorAll("#libraryContent tr[data-video-path]").forEach((tr) => {
+      tr.classList.toggle("playing-row", Boolean(activePath) && tr.dataset.videoPath === activePath);
+    });
+  }
+
+  function playVideoAt(index, { forceLoop = null } = {}) {
+    if (!state.videoQueue.length) {
+      toast("No videos or shorts found in this archive.", true);
+      return;
+    }
+    const idx = ((index % state.videoQueue.length) + state.videoQueue.length) % state.videoQueue.length;
+    const item = state.videoQueue[idx];
+    if (!item || !item.mp4) {
+      toast("MP4 file path missing for this item.", true);
+      return;
+    }
+    state.videoIndex = idx;
+    if (forceLoop !== null) {
+      state.videoLoop = Boolean(forceLoop);
+    }
+    syncVideoToggleUI();
+
+    $("videoStage").classList.remove("hidden");
+    $("vpKind").textContent = (item.kind || "video").toUpperCase();
+    $("vpTitle").textContent = item.title || "Video";
+    $("vpCounter").textContent = `${idx + 1} / ${state.videoQueue.length}`;
+
+    Array.from(videoEl.querySelectorAll("track")).forEach((t) => t.remove());
+
+    videoEl.poster = item.thumbnail ? `/api/image?path=${encodeURIComponent(item.thumbnail)}` : "";
+    videoEl.src = `/api/media?path=${encodeURIComponent(item.mp4)}`;
+
+    if (item.srt) {
+      const track = document.createElement("track");
+      track.kind = "subtitles";
+      track.label = "Captions";
+      track.srclang = "en";
+      track.src = `/api/subtitles?path=${encodeURIComponent(item.srt)}`;
+      videoEl.appendChild(track);
+    }
+
+    videoEl.load();
+    videoEl.play().catch(() => {});
+    highlightPlayingVideoRow();
+    $("footerStatus").textContent = `Playing ${item.kind === "short" ? "Short" : "Video"}: ${item.title}`;
+  }
+
+  function closeVideoPlayer() {
+    videoEl.pause();
+    videoEl.removeAttribute("src");
+    videoEl.load();
+    $("videoStage").classList.add("hidden");
+    state.videoIndex = -1;
+    highlightPlayingVideoRow();
+  }
+
+  videoEl.addEventListener("ended", () => {
+    if (!state.videoLoop && state.videoAutoNext && state.videoQueue.length > 1) {
+      playVideoAt(state.videoIndex + 1);
+    }
+  });
+
+  $("btnVpPrev").addEventListener("click", () => playVideoAt(state.videoIndex - 1));
+  $("btnVpNext").addEventListener("click", () => playVideoAt(state.videoIndex + 1));
+  $("btnVpLoop").addEventListener("click", () => {
+    state.videoLoop = !state.videoLoop;
+    syncVideoToggleUI();
+    toast(state.videoLoop ? "Video loop enabled." : "Video loop disabled.");
+  });
+  $("btnVpAutoNext").addEventListener("click", () => {
+    state.videoAutoNext = !state.videoAutoNext;
+    syncVideoToggleUI();
+  });
+  $("btnVpPip").addEventListener("click", async () => {
     try {
-      const data = await api(`/api/catalog?output_dir=${encodeURIComponent(outputDir)}`);
-      const container = $("libraryContent");
-      $("libTitle").textContent = data.artist || outputDir;
-      $("libSubtitle").textContent = outputDir;
-
-      const hasData = Boolean(data.exists);
-      $("btnLibQueueAll").classList.toggle("hidden", !hasData);
-      $("btnLibPlayAll").classList.toggle("hidden", !hasData);
-      $("btnLibOpenDir").classList.toggle("hidden", !hasData);
-
-      if (!hasData) {
-        container.innerHTML = `<div class="empty-state">No <code>catalog.json</code> found in <code>${outputDir}</code>.</div>`;
-        return;
+      if (document.pictureInPictureElement) {
+        await document.exitPictureInPicture();
+      } else if (videoEl.requestPictureInPicture) {
+        await videoEl.requestPictureInPicture();
+      } else {
+        toast("Picture-in-Picture is not supported in this browser.", true);
       }
+    } catch (err) {
+      toast(err.message || "Could not toggle Picture-in-Picture.", true);
+    }
+  });
+  $("btnVpFullscreen").addEventListener("click", () => {
+    if (document.fullscreenElement) {
+      document.exitFullscreen().catch(() => {});
+    } else if (videoEl.requestFullscreen) {
+      videoEl.requestFullscreen().catch(() => {});
+    }
+  });
+  $("btnVpExternal").addEventListener("click", async () => {
+    const item = state.videoQueue[state.videoIndex];
+    if (!item || !item.mp4) return;
+    try {
+      await api("/api/open-file", { method: "POST", body: JSON.stringify({ path: item.mp4 }) });
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+  $("btnVpClose").addEventListener("click", closeVideoPlayer);
 
-      const itemsById = {};
-      (data.items || []).forEach((it) => {
-        if (it.kind === "release_track" || it.kind === "single") {
-          itemsById[it.youtube_id] = it;
+  document.querySelectorAll("#libFilterBar .filter-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.libFilter = btn.dataset.libFilter || "all";
+      document.querySelectorAll("#libFilterBar .filter-pill").forEach((b) => {
+        b.classList.toggle("active", b.dataset.libFilter === state.libFilter);
+      });
+      if (state.currentCatalog) {
+        renderCatalogItems(state.currentCatalog);
+      }
+    });
+  });
+
+  function renderVideoSection(container, title, subtitle, list) {
+    if (!list.length) return;
+    const block = document.createElement("div");
+    block.className = "album-block";
+    block.innerHTML = `
+      <div class="album-head">
+        <img class="album-cover" src="/assets/music_magnet.svg" alt="" />
+        <div class="album-info">
+          <div class="album-title"></div>
+          <div class="album-meta"></div>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn btn-sm btn-primary sec-play-vids" data-tooltip="Play this video section in Music Magnet's built-in video player.">▶ Play All</button>
+        </div>
+      </div>
+      <table class="track-table"><tbody></tbody></table>
+    `;
+    block.querySelector(".album-title").textContent = title;
+    block.querySelector(".album-meta").textContent = subtitle;
+    block.querySelector(".sec-play-vids").addEventListener("click", () => {
+      const firstIdx = state.videoQueue.findIndex((q) => q.mp4 === list[0].mp4);
+      playVideoAt(firstIdx >= 0 ? firstIdx : 0, { forceLoop: false });
+    });
+
+    const tbody = block.querySelector("tbody");
+    list.forEach((v) => {
+      const qIdx = state.videoQueue.findIndex((q) => q.mp4 === v.mp4);
+      const thumbSrc = v.thumbnail
+        ? `/api/image?path=${encodeURIComponent(v.thumbnail)}`
+        : "/assets/music_magnet.svg";
+      const row = document.createElement("tr");
+      row.dataset.videoPath = v.mp4;
+      row.innerHTML = `
+        <td class="track-thumb-cell"><img class="video-thumb" src="${thumbSrc}" alt="" /></td>
+        <td class="track-title"></td>
+        <td class="track-dur">${fmtDuration(v.duration_sec)}</td>
+        <td class="video-actions">
+          <button type="button" class="btn btn-sm btn-primary vid-play" data-tooltip="Play this MP4 inside Music Magnet.">▶ Play</button>
+          <button type="button" class="btn btn-sm btn-secondary vid-loop" data-tooltip="Play this MP4 on continuous loop (ideal for background animation loops).">🔁</button>
+          <button type="button" class="btn btn-sm btn-ghost vid-ext" data-tooltip="Open this MP4 in your default Windows player.">↗</button>
+        </td>
+      `;
+      row.querySelector(".track-title").textContent = v.title || "Untitled Video";
+      row.querySelector(".vid-play").addEventListener("click", () =>
+        playVideoAt(qIdx >= 0 ? qIdx : 0, { forceLoop: false })
+      );
+      row.querySelector(".vid-loop").addEventListener("click", () =>
+        playVideoAt(qIdx >= 0 ? qIdx : 0, { forceLoop: true })
+      );
+      row.querySelector(".vid-ext").addEventListener("click", async () => {
+        try {
+          await api("/api/open-file", { method: "POST", body: JSON.stringify({ path: v.mp4 }) });
+        } catch (err) {
+          toast(err.message, true);
         }
       });
+      tbody.appendChild(row);
+    });
+    container.appendChild(block);
+  }
 
-      container.innerHTML = "";
+  function renderCatalogItems(data) {
+    const container = $("libraryContent");
+    container.innerHTML = "";
+    const filter = state.libFilter || "all";
+    const showAudio = filter === "all" || filter === "audio";
+    const showVideos = filter === "all" || filter === "videos";
+    const showShorts = filter === "all" || filter === "shorts";
 
+    const itemsById = {};
+    (data.items || []).forEach((it) => {
+      if (it.kind === "release_track" || it.kind === "single") {
+        itemsById[it.youtube_id] = it;
+      }
+    });
+
+    if (showAudio) {
       // Releases / Albums
       (data.releases || []).forEach((rel) => {
         const block = document.createElement("div");
@@ -758,8 +940,8 @@
               <div class="album-meta">${singles.length} standalone track(s)</div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all tracks in this album to AIMP's active playlist.">Queue</button>
-              <button type="button" class="btn btn-sm btn-primary alb-play" data-tooltip="Add and immediately play this album in AIMP.">Play</button>
+              <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all singles to AIMP's active playlist.">Queue</button>
+              <button type="button" class="btn btn-sm btn-primary alb-play" data-tooltip="Play all singles in AIMP.">Play</button>
             </div>
           </div>
           <table class="track-table"><tbody></tbody></table>
@@ -790,14 +972,76 @@
         });
         container.appendChild(block);
       }
+    }
 
-      if (!container.children.length) {
-        container.innerHTML = '<div class="empty-state">No audio tracks recorded in this catalog yet.</div>';
+    const videos = state.videoQueue.filter((v) => v.kind === "video");
+    const shorts = state.videoQueue.filter((v) => v.kind === "short");
+
+    if (showVideos && videos.length > 0) {
+      renderVideoSection(container, "Videos (MP4)", `${videos.length} downloaded video(s) — built-in player & loop support`, videos);
+    }
+    if (showShorts && shorts.length > 0) {
+      renderVideoSection(container, "Shorts (MP4)", `${shorts.length} downloaded short(s) — built-in player & loop support`, shorts);
+    }
+
+    if (!container.children.length) {
+      container.innerHTML = '<div class="empty-state">No items match this filter in the selected archive.</div>';
+    }
+    highlightPlayingVideoRow();
+  }
+
+  async function loadCatalog(outputDir) {
+    if (!outputDir) return;
+    state.selectedCatalogDir = outputDir;
+    renderRecent(state.settings.recent || []);
+    try {
+      const data = await api(`/api/catalog?output_dir=${encodeURIComponent(outputDir)}`);
+      state.currentCatalog = data;
+      const container = $("libraryContent");
+      $("libTitle").textContent = data.artist || outputDir;
+      $("libSubtitle").textContent = outputDir;
+
+      const hasData = Boolean(data.exists);
+      const items = data.items || [];
+      const audioCount = items.filter((i) => i.kind === "release_track" || i.kind === "single").length;
+      const videoItems = items
+        .filter((i) => (i.kind === "video" || i.kind === "short") && i.files && i.files.mp4)
+        .map((i) => ({
+          kind: i.kind,
+          title: i.title || "Untitled Video",
+          duration_sec: i.duration_sec,
+          mp4: i.files.mp4,
+          thumbnail: i.files.thumbnail || null,
+          srt: i.files.srt || null,
+        }));
+      state.videoQueue = videoItems;
+      state.videoIndex = -1;
+
+      const vidCount = videoItems.filter((v) => v.kind === "video").length;
+      const shortCount = videoItems.filter((v) => v.kind === "short").length;
+
+      $("cntAudio").textContent = audioCount;
+      $("cntVideos").textContent = vidCount;
+      $("cntShorts").textContent = shortCount;
+      $("libFilterBar").classList.toggle("hidden", !hasData);
+      $("btnLibPlayVideos").classList.toggle("hidden", !hasData || videoItems.length === 0);
+      $("btnLibQueueAll").classList.toggle("hidden", !hasData || audioCount === 0);
+      $("btnLibPlayAll").classList.toggle("hidden", !hasData || audioCount === 0);
+      $("btnLibOpenDir").classList.toggle("hidden", !hasData);
+
+      if (!hasData) {
+        closeVideoPlayer();
+        container.innerHTML = `<div class="empty-state">No <code>catalog.json</code> found in <code>${outputDir}</code>.</div>`;
+        return;
       }
+
+      renderCatalogItems(data);
     } catch (err) {
       toast(err.message, true);
     }
   }
+
+  $("btnLibPlayVideos").addEventListener("click", () => playVideoAt(0, { forceLoop: false }));
 
   $("btnBrowseCatalog").addEventListener("click", async () => {
     try {

@@ -950,6 +950,123 @@ select:focus {
   color: var(--text-muted);
 }
 
+/* Library Filter Bar & Built-in Video Player */
+.lib-filter-bar {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  background: var(--bg-card);
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.filter-pill {
+  background: var(--bg-input);
+  color: var(--text-muted);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 10px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.filter-pill:hover {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+
+.filter-pill.active {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  border-color: var(--accent);
+}
+
+.video-stage {
+  background: #0d0d0d;
+  border-bottom: 1px solid var(--border-strong);
+  flex-shrink: 0;
+}
+
+.video-stage-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--bg-card-alt);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+
+.video-stage-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.video-stage-meta strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+
+.video-frame-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #000000;
+  max-height: 360px;
+}
+
+.video-frame-wrap video {
+  width: 100%;
+  max-height: 360px;
+  display: block;
+  outline: none;
+}
+
+.btn.active-toggle {
+  background: var(--bg-selected);
+  border-color: var(--accent-bright);
+  color: var(--accent-bright);
+}
+
+.video-thumb {
+  width: 68px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+  display: block;
+}
+
+.track-table tr.playing-row {
+  background: var(--bg-selected);
+}
+
+.track-table tr.playing-row .track-title {
+  color: var(--accent-bright);
+  font-weight: 700;
+}
+
+.track-thumb-cell {
+  width: 78px;
+  padding-right: 4px !important;
+}
+
+.video-actions {
+  width: 165px;
+  text-align: right;
+  white-space: nowrap;
+}
+
 /* Bottom AIMP-Inspired Transport Bar */
 .transport-bar {
   height: 48px;

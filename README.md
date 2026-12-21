@@ -41,6 +41,7 @@ Double-click **`Launch_Music_Magnet.bat`** (or run `music-magnet-ui`) to start M
 - **Visible Console + Dedicated App Window**: Keeps a live console window alongside a clean Chrome/Edge `--app=` window; closing either closes both cleanly.
 - **Themes**: Switch between the **AIMP Studio** theme (dark charcoal & amber), **Windows 11 Dark**, and **Windows 11 Light**.
 - **AIMP Player Integration**: Auto-detects `AIMP.exe`, exports UTF-8 `.m3u8` playlists per album and per archive, optionally auto-sends newly synced audio to AIMP (`/INSERT`, `/ADD_PLAY`, or `/FILE`), and includes a **Library & AIMP** browser plus bottom AIMP transport controls.
+- **Built-in Video & Shorts Player**: Stream downloaded MP4 Videos and Shorts directly inside Music Magnet with seeking, `.srt` closed captions, continuous **Loop** mode (ideal for ambient D&D animation loops), **Auto-Next**, **Picture-in-Picture**, **Fullscreen**, and 1-click launch in your system player.
 - **Native Pickers**: Browse directly for your destination folder, `cookies.txt`, and `AIMP.exe` via Windows Explorer dialogs.
 - **Desktop Shortcut**: Run `.\Create_Desktop_Shortcut.ps1` to create a Desktop shortcut using the custom AIMP-styled Magnet icon (`music_magnet/assets/music_magnet.ico`).
 

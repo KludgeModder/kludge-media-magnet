@@ -367,16 +367,50 @@
             <div class="card-header">
               <div>
                 <h2 id="libTitle">Archive Library</h2>
-                <div class="muted small" id="libSubtitle">Select a recent archive or open a folder to browse tracks and send directly to AIMP.</div>
+                <div class="muted small" id="libSubtitle">Select a recent archive or open a folder to browse audio, videos, and shorts.</div>
               </div>
               <div class="header-actions" id="libActions">
-                <button class="btn btn-sm btn-secondary hidden" id="btnLibQueueAll" type="button" data-tooltip="Queue every audio track in this archive into AIMP.">Queue All in AIMP</button>
-                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAll" type="button" data-tooltip="Queue and immediately play this archive in AIMP.">Play All in AIMP</button>
+                <button class="btn btn-sm btn-secondary hidden" id="btnLibPlayVideos" type="button" data-tooltip="Play the Videos &amp; Shorts in this archive using Music Magnet's built-in video player.">Play Videos</button>
+                <button class="btn btn-sm btn-secondary hidden" id="btnLibQueueAll" type="button" data-tooltip="Queue every audio track in this archive into AIMP.">Queue Audio in AIMP</button>
+                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAll" type="button" data-tooltip="Queue and immediately play this archive's audio in AIMP.">Play Audio in AIMP</button>
                 <button class="btn btn-sm btn-ghost hidden" id="btnLibOpenDir" type="button" data-tooltip="Open this archive folder in Windows Explorer.">Open Folder</button>
               </div>
             </div>
+
+            <!-- Library Category Filter Strip -->
+            <div class="lib-filter-bar hidden" id="libFilterBar">
+              <button type="button" class="filter-pill active" data-lib-filter="all" data-tooltip="Show Releases, Singles, Videos, and Shorts.">All</button>
+              <button type="button" class="filter-pill" data-lib-filter="audio" data-tooltip="Show MP3 Releases and Singles only.">Audio (<span id="cntAudio">0</span>)</button>
+              <button type="button" class="filter-pill" data-lib-filter="videos" data-tooltip="Show downloaded MP4 Videos only.">Videos (<span id="cntVideos">0</span>)</button>
+              <button type="button" class="filter-pill" data-lib-filter="shorts" data-tooltip="Show downloaded MP4 Shorts only.">Shorts (<span id="cntShorts">0</span>)</button>
+            </div>
+
+            <!-- Built-In Video & Shorts Player Stage -->
+            <div class="video-stage hidden" id="videoStage">
+              <div class="video-stage-head">
+                <div class="video-stage-meta">
+                  <span class="tag" id="vpKind">VIDEO</span>
+                  <strong id="vpTitle">—</strong>
+                  <span class="muted small" id="vpCounter"></span>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnVpPrev" data-tooltip="Play previous video/short in this archive.">⏮</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnVpNext" data-tooltip="Play next video/short in this archive.">⏭</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnVpLoop" data-tooltip="Toggle continuous loop for this video (ideal for ambient D&amp;D animation loops).">🔁 Loop</button>
+                  <button type="button" class="btn btn-sm btn-secondary active-toggle" id="btnVpAutoNext" data-tooltip="Automatically advance to the next video when playback finishes (when Loop is off).">Auto-Next</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnVpPip" data-tooltip="Pop out into a floating Picture-in-Picture window.">PiP</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnVpFullscreen" data-tooltip="View video in fullscreen.">⛶</button>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btnVpExternal" data-tooltip="Open this MP4 in your default Windows media player.">↗ External</button>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btnVpClose" data-tooltip="Stop playback and hide the video player.">✕</button>
+                </div>
+              </div>
+              <div class="video-frame-wrap">
+                <video id="videoPlayer" controls playsinline preload="metadata"></video>
+              </div>
+            </div>
+
             <div class="library-content" id="libraryContent">
-              <div class="empty-state">Your synced Releases, Singles, and Videos will appear here with cover art and 1-click AIMP playback.</div>
+              <div class="empty-state">Your synced Releases, Singles, Videos, and Shorts will appear here with cover art, AIMP playback, and built-in MP4 video playback.</div>
             </div>
           </div>
         </div>
@@ -404,7 +438,7 @@
 
       <div class="transport-right">
         <button class="transport-link" id="btnFooterOpenOut" type="button" data-tooltip="Open the active destination folder in Windows Explorer.">Open Folder</button>
-        <span class="version-badge" id="versionBadge" data-tooltip="Music Magnet version">v1.0.3</span>
+        <span class="version-badge" id="versionBadge" data-tooltip="Music Magnet version">v1.1.0</span>
       </div>
     </footer>
   </div>
