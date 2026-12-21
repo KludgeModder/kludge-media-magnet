@@ -2,7 +2,7 @@
 
 import pytest
 
-from music_magnet.vlc import VLCError, export_video_m3u8_playlist, find_vlc_exe, send_to_vlc
+from music_magnet.vlc import VLCError, export_video_m3u8_playlist, find_vlc_exe, get_vlc_skin_path, send_to_vlc
 
 
 def test_find_vlc_exe_custom_path(tmp_path):
@@ -52,7 +52,11 @@ def test_send_to_vlc_modes(tmp_path, monkeypatch):
 
     res_play = send_to_vlc([sample_pl], mode="play", custom_vlc_path=fake_exe)
     assert res_play["mode"] == "play"
-    assert launched[-1] == [str(fake_exe), str(sample_pl.resolve())]
+    assert launched[-1][0] == str(fake_exe)
+    assert launched[-1][-1] == str(sample_pl.resolve())
+    skin = get_vlc_skin_path()
+    assert skin is not None and skin.is_file()
+    assert "--intf" in launched[-1] and "skins2" in launched[-1]
 
     res_enq = send_to_vlc([sample_pl], mode="enqueue", custom_vlc_path=fake_exe)
     assert "--playlist-enqueue" in launched[-1]

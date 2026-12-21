@@ -774,13 +774,18 @@
   let isSeekingAudio = false;
   audioEl.volume = 0.9;
 
+  const SVG_LOOP = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>`;
+  const SVG_SHUFFLE = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>`;
+  const SVG_VOL_ON = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`;
+  const SVG_VOL_MUTE = `<svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+
   function syncAudioToggleUI() {
     audioEl.loop = state.audioLoop;
     $("btnApLoop").classList.toggle("active-toggle", state.audioLoop);
     $("btnApShuffle").classList.toggle("active-toggle", state.audioShuffle);
     const playing = !audioEl.paused && Boolean(audioEl.src);
     $("btnApPlayPause").textContent = playing ? "⏸" : "▶";
-    $("btnApMute").textContent = audioEl.muted || audioEl.volume === 0 ? "🔇" : "🔊";
+    $("btnApMute").innerHTML = audioEl.muted || audioEl.volume === 0 ? SVG_VOL_MUTE : SVG_VOL_ON;
     if (!state.job || !state.job.running) {
       $("waveform").classList.toggle("active", playing);
     }
@@ -1046,10 +1051,11 @@
       .scrub input{flex:1;accent-color:${accentBright};cursor:pointer}
       .bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:${barBg};color:${barText};gap:8px}
       .ctrls{display:flex;align-items:center;gap:6px}
-      button{background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.24);color:${barText};border-radius:4px;padding:5px 9px;font-size:13px;font-weight:700;cursor:pointer}
+      button{display:inline-flex;align-items:center;justify-content:center;background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.24);color:${barText};border-radius:4px;padding:5px 9px;font-size:13px;font-weight:700;cursor:pointer}
       button:hover{background:rgba(0,0,0,.36)}
       button.play{background:${onAccent === "#ffffff" ? accent : "rgba(0,0,0,.32)"};border-width:2px;padding:5px 12px}
       button.on{background:${accentBright};color:${onAccent};border-color:${accentBright}}
+      .ui-ico{width:14px;height:14px;display:block}
       .vol{width:70px;accent-color:${barText};cursor:pointer}
     </style></head><body>
       <div class="top">
@@ -1069,8 +1075,8 @@
           <button id="mPrev" title="Previous">⏮</button>
           <button id="mPlay" class="play" title="Play/Pause">▶</button>
           <button id="mNext" title="Next">⏭</button>
-          <button id="mLoop" title="Loop Track">🔁</button>
-          <button id="mShuffle" title="Shuffle">🔀</button>
+          <button id="mLoop" title="Loop Track">${SVG_LOOP}</button>
+          <button id="mShuffle" title="Shuffle">${SVG_SHUFFLE}</button>
         </div>
         <input id="mVol" class="vol" type="range" min="0" max="1" step="0.02" value="${audioEl.volume}" title="Volume">
       </div>
@@ -1265,7 +1271,7 @@
         <div class="btn-row">
           <button type="button" class="btn btn-sm btn-primary sec-play-vids" data-tooltip="Play this video section inside Music Magnet's built-in video player.">▶ Play In-App</button>
           <button type="button" class="btn btn-sm btn-secondary sec-vlc-play" data-tooltip="Export video-only playlist (.m3u8) and play in VLC Media Player.">▶ VLC</button>
-          <button type="button" class="btn btn-sm btn-secondary sec-vlc-loop" data-tooltip="Export video-only playlist (.m3u8) and play continuously on Loop in VLC.">🔁 VLC Loop</button>
+          <button type="button" class="btn btn-sm btn-secondary sec-vlc-loop" data-tooltip="Export video-only playlist (.m3u8) and play continuously on Loop in VLC.">${SVG_LOOP} VLC Loop</button>
         </div>
       </div>
       <table class="track-table"><tbody></tbody></table>
@@ -1297,7 +1303,7 @@
         <td class="track-dur">${fmtDuration(v.duration_sec)}</td>
         <td class="video-actions">
           <button type="button" class="btn btn-sm btn-primary vid-play" data-tooltip="Play this MP4 inside Music Magnet.">▶ Play</button>
-          <button type="button" class="btn btn-sm btn-secondary vid-loop" data-tooltip="Play this MP4 on continuous loop inside Music Magnet.">🔁</button>
+          <button type="button" class="btn btn-sm btn-secondary vid-loop" data-tooltip="Play this MP4 on continuous loop inside Music Magnet.">${SVG_LOOP}</button>
           <button type="button" class="btn btn-sm btn-secondary vid-vlc" data-tooltip="Open and play this MP4 directly in VLC Media Player.">VLC</button>
           <button type="button" class="btn btn-sm btn-ghost vid-ext" data-tooltip="Open this MP4 in your default Windows player.">↗</button>
         </td>

@@ -6,7 +6,7 @@
   <title>Music Magnet</title>
   <link rel="icon" href="/assets/music_magnet.svg" type="image/svg+xml" />
   <link rel="alternate icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/static/styles.css?v=1.2.1" />
+  <link rel="stylesheet" href="/static/styles.css?v=1.3.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -438,8 +438,8 @@
                   <button type="button" class="btn btn-sm btn-primary" id="btnApPlayPause" data-tooltip="Play or pause in-app audio.">▶</button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnApStop" data-tooltip="Stop playback and reset to 0:00.">■</button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnApNext" data-tooltip="Next track.">⏭</button>
-                  <button type="button" class="btn btn-sm btn-secondary" id="btnApLoop" data-tooltip="Loop the current audio track continuously.">🔁</button>
-                  <button type="button" class="btn btn-sm btn-secondary" id="btnApShuffle" data-tooltip="Shuffle playback order.">🔀</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApLoop" data-tooltip="Loop the current audio track continuously."><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg></button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApShuffle" data-tooltip="Shuffle playback order."><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg></button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnApPopout" data-tooltip="Open a floating Break-Out mini-player window (like Video PiP) so you can keep controls on top while using other apps.">⧉ Pop Out</button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnApToAimp" data-tooltip="Hand off the current track to AIMP and play it there.">↗ AIMP</button>
                   <button type="button" class="btn btn-sm btn-ghost" id="btnApClose" data-tooltip="Stop playback and hide the in-app audio player.">✕</button>
@@ -449,7 +449,7 @@
                 <span class="time-label" id="apCurrentTime">0:00</span>
                 <input type="range" id="apSeek" class="seek-slider" min="0" max="1000" value="0" aria-label="Seek audio" />
                 <span class="time-label" id="apDuration">0:00</span>
-                <button type="button" class="btn btn-sm btn-ghost" id="btnApMute" data-tooltip="Mute or unmute in-app audio.">🔊</button>
+                <button type="button" class="btn btn-sm btn-ghost" id="btnApMute" data-tooltip="Mute or unmute in-app audio."><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg></button>
                 <input type="range" id="apVolume" class="vol-slider" min="0" max="1" step="0.02" value="0.9" aria-label="Audio volume" data-tooltip="Adjust in-app audio volume." />
               </div>
               <audio id="audioPlayer" preload="metadata"></audio>
@@ -466,7 +466,7 @@
                 <div class="btn-row">
                   <button type="button" class="btn btn-sm btn-secondary" id="btnVpPrev" data-tooltip="Play previous video/short in this archive.">⏮</button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnVpNext" data-tooltip="Play next video/short in this archive.">⏭</button>
-                  <button type="button" class="btn btn-sm btn-secondary" id="btnVpLoop" data-tooltip="Toggle continuous loop for this video (ideal for ambient D&amp;D animation loops).">🔁 Loop</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnVpLoop" data-tooltip="Toggle continuous loop for this video (ideal for ambient D&amp;D animation loops)."><svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 2 21 6 17 10"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 22 3 18 7 14"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg> Loop</button>
                   <button type="button" class="btn btn-sm btn-secondary active-toggle" id="btnVpAutoNext" data-tooltip="Automatically advance to the next video when playback finishes (when Loop is off).">Auto-Next</button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnVpPip" data-tooltip="Pop out into a floating Picture-in-Picture window.">PiP</button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnVpFullscreen" data-tooltip="View video in fullscreen.">⛶</button>
@@ -514,13 +514,13 @@
       <div class="transport-right">
         <button class="transport-link" id="btnFooterPopout" type="button" data-tooltip="Open floating Break-Out mini-player for in-app audio.">⧉ Pop Out</button>
         <button class="transport-link" id="btnFooterOpenOut" type="button" data-tooltip="Open the active destination folder in Windows Explorer.">Open Folder</button>
-        <span class="version-badge" id="versionBadge" data-tooltip="Music Magnet version">v1.2.1</span>
+        <span class="version-badge" id="versionBadge" data-tooltip="Music Magnet version">v1.3.0</span>
       </div>
     </footer>
   </div>
 
   <div class="toast-container" id="toastContainer"></div>
   <div id="mmTooltip" class="mm-tooltip" role="tooltip" aria-hidden="true"></div>
-  <script src="/static/app.js?v=1.2.1"></script>
+  <script src="/static/app.js?v=1.3.0"></script>
 </body>
 </html>

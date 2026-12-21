@@ -1120,6 +1120,20 @@ select:focus {
   font-size: 13.5px;
 }
 
+#apCounter,
+#vpCounter {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ui-ico {
+  width: 14px;
+  height: 14px;
+  display: inline-block;
+  vertical-align: middle;
+  flex-shrink: 0;
+}
+
 .audio-stage-scrub {
   display: flex;
   align-items: center;

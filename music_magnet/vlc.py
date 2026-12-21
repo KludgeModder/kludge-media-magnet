@@ -120,12 +120,19 @@ def export_video_m3u8_playlist(output_dir: Path, catalog_payload: dict[str, Any]
     return playlist_path
 
 
+def get_vlc_skin_path() -> Path | None:
+    """Return the bundled AIMP/Music Magnet VLC skin (.vlt) path if present."""
+    skin = Path(__file__).resolve().parent / "assets" / "vlc_skin" / "music_magnet_aimp.vlt"
+    return skin if skin.is_file() else None
+
+
 def send_to_vlc(
     paths: list[str | Path] | None = None,
     mode: str = "play",
     custom_vlc_path: str | Path | None = None,
+    use_skin: bool = True,
 ) -> dict[str, Any]:
-    """Launch VLC or send video files / video-only .m3u8 playlists to VLC."""
+    """Launch VLC (with bundled Music Magnet AIMP skin) or send video files/playlists."""
     exe = find_vlc_exe(custom_vlc_path)
     if not exe:
         raise VLCError("vlc.exe was not found. Please browse to your VLC installation path.")
@@ -133,15 +140,20 @@ def send_to_vlc(
     resolved_paths = [str(Path(p).resolve()) for p in (paths or []) if p and Path(p).exists()]
     mode_norm = (mode or "play").strip().lower()
 
+    skin_args: list[str] = []
+    skin_path = get_vlc_skin_path() if use_skin else None
+    if skin_path:
+        skin_args = ["--intf", "skins2", "--skins2-last", str(skin_path)]
+
     if mode_norm == "launch" or not resolved_paths:
-        cmd = [str(exe)]
+        cmd = [str(exe), *skin_args]
     elif mode_norm == "enqueue":
-        cmd = [str(exe), "--started-from-file", "--playlist-enqueue", *resolved_paths]
+        cmd = [str(exe), *skin_args, "--started-from-file", "--playlist-enqueue", *resolved_paths]
     elif mode_norm == "loop":
-        cmd = [str(exe), "--loop", *resolved_paths]
+        cmd = [str(exe), *skin_args, "--loop", *resolved_paths]
     else:
         # Default: play playlist/videos directly in VLC
-        cmd = [str(exe), *resolved_paths]
+        cmd = [str(exe), *skin_args, *resolved_paths]
 
     subprocess.Popen(cmd, close_fds=True)
     return {
@@ -149,4 +161,5 @@ def send_to_vlc(
         "mode": mode_norm,
         "count": len(resolved_paths),
         "paths": resolved_paths,
+        "skin": str(skin_path) if skin_path else None,
     }

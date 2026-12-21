@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="aimpAmberVlc" cx="46%" cy="38%" r="62%">
+      <stop offset="0%" stop-color="#ffc81a"/>
+      <stop offset="60%" stop-color="#ffaa00"/>
+      <stop offset="100%" stop-color="#ec8900"/>
+    </radialGradient>
+  </defs>
+  <!-- Thick matte black outer ring matching AIMP & Music Magnet -->
+  <circle cx="256" cy="256" r="244" fill="#151515"/>
+  <!-- Vibrant AIMP golden-amber inner disc -->
+  <circle cx="256" cy="256" r="192" fill="url(#aimpAmberVlc)"/>
+  <!-- Bold geometric VLC traffic cone in pitch black with crisp negative-space bands -->
+  <!-- Top cone cap -->
+  <path d="M 240 128 L 272 128 L 288 184 L 224 184 Z" fill="#0e0e0e"/>
+  <!-- Middle cone band -->
+  <path d="M 216 212 L 296 212 L 312 266 L 200 266 Z" fill="#0e0e0e"/>
+  <!-- Lower cone band -->
+  <path d="M 192 294 L 320 294 L 333 336 L 179 336 Z" fill="#0e0e0e"/>
+  <!-- Wide geometric cone base plate -->
+  <path d="M 152 340 L 360 340 L 372 374 L 140 374 Z" fill="#0e0e0e"/>
+</svg>
