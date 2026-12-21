@@ -61,7 +61,7 @@ Close and reopen your terminal once those finish.
 ### Step 2 — Download & Set Up Media Magnet
 
 ```powershell
-git clone https://github.com/KludgeModder/kludge-music-magnet.git "Media Magnet"
+git clone https://github.com/KludgeModder/kludge-media-magnet.git "Media Magnet"
 cd "Media Magnet"
 
 python -m venv .venv
