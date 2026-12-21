@@ -21,7 +21,10 @@ def test_web_app_serves_ui_assets_and_settings(tmp_path):
     assert "data-tooltip=" in resp.text
     assert 'id="pathPreview"' in resp.text
     assert 'id="videoPlayer"' in resp.text
+    assert 'id="audioPlayer"' in resp.text
+    assert 'id="btnApPopout"' in resp.text
     assert 'id="libFilterBar"' in resp.text
+    assert 'id="pillVlc"' in resp.text
 
     svg_resp = client.get("/assets/music_magnet.svg")
     assert svg_resp.status_code == 200

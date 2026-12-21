@@ -11,6 +11,12 @@
     activeTab: "sync",
     detectedSourceType: "",
     libFilter: "all",
+    audioQueue: [],
+    audioIndex: -1,
+    audioLoop: false,
+    audioShuffle: false,
+    transportTarget: "inapp",
+    miniWin: null,
     videoQueue: [],
     videoIndex: -1,
     videoLoop: false,
@@ -361,6 +367,30 @@
     }
   });
 
+  $("btnBrowseVlc").addEventListener("click", async () => {
+    try {
+      const res = await api("/api/browse/file", {
+        method: "POST",
+        body: JSON.stringify({
+          title: "Locate vlc.exe",
+          initial_dir: "C:\\Program Files\\VideoLAN\\VLC",
+          filetypes: [["VLC Executable", "vlc.exe"], ["Executables", "*.exe"], ["All Files", "*.*"]],
+        }),
+      });
+      if (res.path) {
+        $("inputVlcPath").value = res.path;
+        const saved = await api("/api/settings", {
+          method: "POST",
+          body: JSON.stringify({ vlc_path: res.path }),
+        });
+        renderEnv(saved.env);
+        toast("VLC path updated.");
+      }
+    } catch (err) {
+      toast(err.message, true);
+    }
+  });
+
   async function openFolder(path) {
     if (!path) {
       toast("No folder selected yet.", true);
@@ -411,6 +441,9 @@
       aimp_auto_send: $("chkAimpAutoSend").checked,
       aimp_send_mode: $("selectAimpMode").value,
       aimp_path: $("inputAimpPath").value.trim(),
+      vlc_auto_send: $("chkVlcAutoSend").checked,
+      vlc_send_mode: $("selectVlcMode").value,
+      vlc_path: $("inputVlcPath").value.trim(),
     };
   }
 
@@ -475,7 +508,7 @@
     api("/api/logs/clear", { method: "POST" }).catch(() => {});
   });
 
-  /* ---------------- AIMP Actions ---------------- */
+  /* ---------------- AIMP & VLC Actions ---------------- */
   async function sendToAimp({ paths = [], output_dir = "", mode = "insert" }) {
     try {
       const res = await api("/api/aimp/send", {
@@ -490,7 +523,29 @@
       if (mode === "launch") {
         toast("AIMP launched.");
       } else {
-        toast(`Sent ${res.count || 1} item(s) to AIMP.`);
+        setTransportTarget("aimp");
+        toast(`Sent ${res.count || 1} audio item(s) to AIMP.`);
+      }
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  async function sendToVlc({ paths = [], output_dir = "", mode = "play" }) {
+    try {
+      const res = await api("/api/vlc/send", {
+        method: "POST",
+        body: JSON.stringify({
+          paths,
+          output_dir,
+          mode,
+          vlc_path: $("inputVlcPath").value.trim(),
+        }),
+      });
+      if (mode === "launch") {
+        toast("VLC launched.");
+      } else {
+        toast(`Sent video playlist/file(s) to VLC (${res.mode}).`);
       }
     } catch (err) {
       toast(err.message, true);
@@ -498,6 +553,7 @@
   }
 
   $("btnLaunchAimp").addEventListener("click", () => sendToAimp({ mode: "launch" }));
+  $("btnLaunchVlc").addEventListener("click", () => sendToVlc({ mode: "launch" }));
 
   $("btnSendAimpQueue").addEventListener("click", () => {
     const dir = (state.job && state.job.output_dir) || $("inputOutputDir").value.trim();
@@ -509,13 +565,55 @@
     sendToAimp({ output_dir: dir, mode: "add_play" });
   });
 
-  document.querySelectorAll("[data-aimp-ctrl]").forEach((btn) => {
+  $("btnSendVlcPlay").addEventListener("click", () => {
+    const dir = (state.job && state.job.output_dir) || $("inputOutputDir").value.trim();
+    sendToVlc({ output_dir: dir, mode: "play" });
+  });
+
+  $("btnSendVlcQueue").addEventListener("click", () => {
+    const dir = (state.job && state.job.output_dir) || $("inputOutputDir").value.trim();
+    sendToVlc({ output_dir: dir, mode: "enqueue" });
+  });
+
+  function setTransportTarget(target) {
+    state.transportTarget = target === "aimp" ? "aimp" : "inapp";
+    document.querySelectorAll("#transportTargetToggle .tt-btn").forEach((b) => {
+      b.classList.toggle("active", b.dataset.transportTarget === state.transportTarget);
+    });
+  }
+
+  document.querySelectorAll("#transportTargetToggle .tt-btn").forEach((btn) => {
+    btn.addEventListener("click", () => setTransportTarget(btn.dataset.transportTarget));
+  });
+
+  document.querySelectorAll("[data-transport-ctrl]").forEach((btn) => {
     btn.addEventListener("click", async () => {
+      const action = btn.dataset.transportCtrl;
+      if (state.transportTarget === "inapp") {
+        if (action === "play") {
+          if (state.audioIndex < 0 && state.audioQueue.length > 0) {
+            playAudioAt(0);
+          } else if (audioEl.src) {
+            audioEl.play().catch(() => {});
+          } else {
+            toast("Select a track in Library & Players or switch transport to AIMP.", true);
+          }
+        } else if (action === "pause") {
+          audioEl.pause();
+        } else if (action === "stop") {
+          stopAudioPlayer();
+        } else if (action === "next") {
+          playNextAudio();
+        } else if (action === "prev") {
+          playPrevAudio();
+        }
+        return;
+      }
       try {
         await api("/api/aimp/control", {
           method: "POST",
           body: JSON.stringify({
-            action: btn.dataset.aimpCtrl,
+            action,
             aimp_path: $("inputAimpPath").value.trim(),
           }),
         });
@@ -531,6 +629,7 @@
     state.env = env;
     const setPill = (id, obj, label) => {
       const el = $(id);
+      if (!el) return;
       el.classList.toggle("ok", Boolean(obj && obj.ok));
       el.classList.toggle("err", Boolean(obj && !obj.ok));
       const tip = obj && obj.ok ? `${label} ready: ${obj.path}` : `${label} not detected — check installation.`;
@@ -539,10 +638,17 @@
     setPill("pillYtdlp", env.ytdlp, "yt-dlp");
     setPill("pillFfmpeg", env.ffmpeg, "FFmpeg");
     setPill("pillAimp", env.aimp, "AIMP");
+    setPill("pillVlc", env.vlc, "VLC");
 
     const dot = $("aimpDot");
     dot.classList.toggle("ok", Boolean(env.aimp && env.aimp.ok));
     dot.classList.toggle("err", Boolean(env.aimp && !env.aimp.ok));
+
+    const vdot = $("vlcDot");
+    if (vdot) {
+      vdot.classList.toggle("ok", Boolean(env.vlc && env.vlc.ok));
+      vdot.classList.toggle("err", Boolean(env.vlc && !env.vlc.ok));
+    }
 
     if (env.version) {
       $("versionBadge").textContent = `v${env.version}`;
@@ -663,6 +769,354 @@
     });
   }
 
+  /* ---------------- Built-in Audio Player & Break-Out Mini-Player ---------------- */
+  const audioEl = $("audioPlayer");
+  let isSeekingAudio = false;
+  audioEl.volume = 0.9;
+
+  function syncAudioToggleUI() {
+    audioEl.loop = state.audioLoop;
+    $("btnApLoop").classList.toggle("active-toggle", state.audioLoop);
+    $("btnApShuffle").classList.toggle("active-toggle", state.audioShuffle);
+    const playing = !audioEl.paused && Boolean(audioEl.src);
+    $("btnApPlayPause").textContent = playing ? "⏸" : "▶";
+    $("btnApMute").textContent = audioEl.muted || audioEl.volume === 0 ? "🔇" : "🔊";
+    if (!state.job || !state.job.running) {
+      $("waveform").classList.toggle("active", playing);
+    }
+    syncMiniPlayerUI();
+  }
+
+  function highlightPlayingAudioRow() {
+    const activeItem = state.audioQueue[state.audioIndex];
+    const activePath = activeItem ? activeItem.mp3 : "";
+    document.querySelectorAll("#libraryContent tr[data-audio-path]").forEach((tr) => {
+      tr.classList.toggle("playing-row", Boolean(activePath) && tr.dataset.audioPath === activePath);
+    });
+  }
+
+  function playAudioAt(index) {
+    if (!state.audioQueue.length) {
+      toast("No audio tracks found in this archive.", true);
+      return;
+    }
+    const idx = ((index % state.audioQueue.length) + state.audioQueue.length) % state.audioQueue.length;
+    const item = state.audioQueue[idx];
+    if (!item || !item.mp3) {
+      toast("MP3 file path missing for this track.", true);
+      return;
+    }
+    state.audioIndex = idx;
+    setTransportTarget("inapp");
+
+    $("audioStage").classList.remove("hidden");
+    $("apTitle").textContent = item.title || "Track";
+    $("apSub").textContent = [item.artist, item.album].filter(Boolean).join(" · ") || "Audio Track";
+    $("apCounter").textContent = `${idx + 1} / ${state.audioQueue.length}`;
+    $("apCover").src = item.cover ? `/api/image?path=${encodeURIComponent(item.cover)}` : "/assets/music_magnet.svg";
+
+    audioEl.src = `/api/media?path=${encodeURIComponent(item.mp3)}`;
+    audioEl.load();
+    audioEl.play().catch(() => {});
+    highlightPlayingAudioRow();
+    syncAudioToggleUI();
+    $("footerStatus").textContent = `Playing Audio: ${item.title}`;
+  }
+
+  function playNextAudio() {
+    if (!state.audioQueue.length) return;
+    if (state.audioShuffle && state.audioQueue.length > 1) {
+      let nextIdx = state.audioIndex;
+      while (nextIdx === state.audioIndex) {
+        nextIdx = Math.floor(Math.random() * state.audioQueue.length);
+      }
+      playAudioAt(nextIdx);
+    } else {
+      playAudioAt(state.audioIndex + 1);
+    }
+  }
+
+  function playPrevAudio() {
+    if (!state.audioQueue.length) return;
+    if (audioEl.currentTime > 3) {
+      audioEl.currentTime = 0;
+      return;
+    }
+    playAudioAt(state.audioIndex - 1);
+  }
+
+  function stopAudioPlayer() {
+    audioEl.pause();
+    if (audioEl.src) {
+      audioEl.currentTime = 0;
+    }
+    $("apSeek").value = 0;
+    $("apCurrentTime").textContent = "0:00";
+    syncAudioToggleUI();
+  }
+
+  function closeAudioPlayer() {
+    stopAudioPlayer();
+    audioEl.removeAttribute("src");
+    audioEl.load();
+    $("audioStage").classList.add("hidden");
+    state.audioIndex = -1;
+    highlightPlayingAudioRow();
+    if (state.miniWin && !state.miniWin.closed) {
+      try {
+        state.miniWin.close();
+      } catch {
+        /* ignore */
+      }
+      state.miniWin = null;
+    }
+  }
+
+  audioEl.addEventListener("play", syncAudioToggleUI);
+  audioEl.addEventListener("pause", syncAudioToggleUI);
+  audioEl.addEventListener("volumechange", syncAudioToggleUI);
+  audioEl.addEventListener("ended", () => {
+    if (!state.audioLoop && state.audioQueue.length > 1) {
+      playNextAudio();
+    } else {
+      syncAudioToggleUI();
+    }
+  });
+  audioEl.addEventListener("loadedmetadata", () => {
+    $("apDuration").textContent = fmtDuration(audioEl.duration) || "0:00";
+    syncMiniPlayerUI();
+  });
+  audioEl.addEventListener("timeupdate", () => {
+    if (isSeekingAudio) return;
+    const dur = audioEl.duration || 0;
+    const cur = audioEl.currentTime || 0;
+    $("apCurrentTime").textContent = fmtDuration(cur) || "0:00";
+    $("apDuration").textContent = fmtDuration(dur) || "0:00";
+    if (dur > 0) {
+      $("apSeek").value = String(Math.round((cur / dur) * 1000));
+    }
+    syncMiniPlayerTime();
+  });
+
+  $("apSeek").addEventListener("input", () => {
+    isSeekingAudio = true;
+    const dur = audioEl.duration || 0;
+    const pct = Number($("apSeek").value) / 1000;
+    $("apCurrentTime").textContent = fmtDuration(dur * pct) || "0:00";
+  });
+  $("apSeek").addEventListener("change", () => {
+    const dur = audioEl.duration || 0;
+    if (dur > 0) {
+      audioEl.currentTime = (Number($("apSeek").value) / 1000) * dur;
+    }
+    isSeekingAudio = false;
+  });
+  $("apVolume").addEventListener("input", () => {
+    audioEl.volume = Number($("apVolume").value);
+    if (audioEl.volume > 0 && audioEl.muted) audioEl.muted = false;
+  });
+  $("btnApMute").addEventListener("click", () => {
+    audioEl.muted = !audioEl.muted;
+    syncAudioToggleUI();
+  });
+  $("btnApPrev").addEventListener("click", playPrevAudio);
+  $("btnApNext").addEventListener("click", playNextAudio);
+  $("btnApStop").addEventListener("click", stopAudioPlayer);
+  $("btnApPlayPause").addEventListener("click", () => {
+    if (audioEl.paused) {
+      if (state.audioIndex < 0 && state.audioQueue.length) playAudioAt(0);
+      else audioEl.play().catch(() => {});
+    } else {
+      audioEl.pause();
+    }
+  });
+  $("btnApLoop").addEventListener("click", () => {
+    state.audioLoop = !state.audioLoop;
+    syncAudioToggleUI();
+    toast(state.audioLoop ? "Audio loop enabled." : "Audio loop disabled.");
+  });
+  $("btnApShuffle").addEventListener("click", () => {
+    state.audioShuffle = !state.audioShuffle;
+    syncAudioToggleUI();
+    toast(state.audioShuffle ? "Audio shuffle enabled." : "Audio shuffle disabled.");
+  });
+  $("btnApToAimp").addEventListener("click", () => {
+    const item = state.audioQueue[state.audioIndex];
+    if (!item || !item.mp3) return;
+    audioEl.pause();
+    sendToAimp({ paths: [item.mp3], mode: "add_play" });
+  });
+  $("btnApClose").addEventListener("click", closeAudioPlayer);
+
+  /* ---------------- Break-Out Floating Audio Mini-Player (Document PiP / Popup) ---------------- */
+  function syncMiniPlayerTime() {
+    const w = state.miniWin;
+    if (!w || w.closed) return;
+    const doc = w.document;
+    const dur = audioEl.duration || 0;
+    const cur = audioEl.currentTime || 0;
+    const seek = doc.getElementById("mSeek");
+    const tCur = doc.getElementById("mCur");
+    const tDur = doc.getElementById("mDur");
+    if (tCur) tCur.textContent = fmtDuration(cur) || "0:00";
+    if (tDur) tDur.textContent = fmtDuration(dur) || "0:00";
+    if (seek && !seek.dataset.dragging && dur > 0) {
+      seek.value = String(Math.round((cur / dur) * 1000));
+    }
+  }
+
+  function syncMiniPlayerUI() {
+    const w = state.miniWin;
+    if (!w || w.closed) return;
+    const doc = w.document;
+    const item = state.audioQueue[state.audioIndex] || {};
+    const playing = !audioEl.paused && Boolean(audioEl.src);
+    const titleEl = doc.getElementById("mTitle");
+    const subEl = doc.getElementById("mSub");
+    const covEl = doc.getElementById("mCover");
+    const playBtn = doc.getElementById("mPlay");
+    const loopBtn = doc.getElementById("mLoop");
+    const shufBtn = doc.getElementById("mShuffle");
+    const volEl = doc.getElementById("mVol");
+    if (titleEl) titleEl.textContent = item.title || "No track loaded";
+    if (subEl) subEl.textContent = [item.artist, item.album].filter(Boolean).join(" · ") || "Music Magnet";
+    if (covEl) {
+      covEl.src = item.cover ? `${location.origin}/api/image?path=${encodeURIComponent(item.cover)}` : `${location.origin}/assets/music_magnet.svg`;
+    }
+    if (playBtn) playBtn.textContent = playing ? "⏸" : "▶";
+    if (loopBtn) loopBtn.classList.toggle("on", state.audioLoop);
+    if (shufBtn) shufBtn.classList.toggle("on", state.audioShuffle);
+    if (volEl) volEl.value = String(audioEl.volume);
+    syncMiniPlayerTime();
+  }
+
+  async function openAudioMiniPlayer() {
+    if (state.audioIndex < 0 && state.audioQueue.length > 0) {
+      playAudioAt(0);
+    }
+    if (state.miniWin && !state.miniWin.closed) {
+      state.miniWin.focus();
+      syncMiniPlayerUI();
+      return;
+    }
+
+    let win = null;
+    if ("documentPictureInPicture" in window && window.documentPictureInPicture.requestWindow) {
+      try {
+        win = await window.documentPictureInPicture.requestWindow({ width: 420, height: 196 });
+      } catch {
+        win = null;
+      }
+    }
+    if (!win) {
+      win = window.open("", "MusicMagnetMiniPlayer", "width=430,height=210,popup=yes,resizable=yes");
+    }
+    if (!win) {
+      toast("Pop-out window was blocked. Allow popups for 127.0.0.1.", true);
+      return;
+    }
+    state.miniWin = win;
+
+    const theme = document.documentElement.getAttribute("data-theme") || "aimp";
+    const styles = getComputedStyle(document.documentElement);
+    const bg = styles.getPropertyValue("--bg-app").trim() || "#141414";
+    const card = styles.getPropertyValue("--bg-card").trim() || "#1e1e1e";
+    const text = styles.getPropertyValue("--text").trim() || "#efefef";
+    const muted = styles.getPropertyValue("--text-muted").trim() || "#9a9a9a";
+    const accent = styles.getPropertyValue("--accent").trim() || "#d47d1e";
+    const accentBright = styles.getPropertyValue("--accent-bright").trim() || "#f5a020";
+    const onAccent = styles.getPropertyValue("--text-on-accent").trim() || "#141414";
+    const border = styles.getPropertyValue("--border-strong").trim() || "#3a3a3a";
+    const barBg = styles.getPropertyValue("--transport-bg").trim() || "#c87419";
+    const barText = styles.getPropertyValue("--transport-text").trim() || "#ffffff";
+
+    const doc = win.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html><html data-theme="${theme}"><head><meta charset="utf-8"><title>Music Magnet — Mini Player</title>
+    <style>
+      *{box-sizing:border-box}
+      body{margin:0;background:${bg};color:${text};font-family:"Segoe UI",system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;overflow:hidden;user-select:none}
+      .top{display:flex;align-items:center;gap:12px;padding:12px;flex:1;background:${card}}
+      .cov{width:64px;height:64px;object-fit:cover;border-radius:4px;border:1px solid ${border};flex-shrink:0;background:${bg}}
+      .meta{min-width:0;flex:1}
+      .title{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:3px}
+      .sub{font-size:11.5px;color:${muted};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .scrub{display:flex;align-items:center;gap:8px;padding:6px 12px;background:${card};border-top:1px solid ${border}}
+      .scrub span{font-size:11px;color:${muted};font-variant-numeric:tabular-nums;min-width:32px;text-align:center}
+      .scrub input{flex:1;accent-color:${accentBright};cursor:pointer}
+      .bar{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:${barBg};color:${barText};gap:8px}
+      .ctrls{display:flex;align-items:center;gap:6px}
+      button{background:rgba(0,0,0,.22);border:1px solid rgba(255,255,255,.24);color:${barText};border-radius:4px;padding:5px 9px;font-size:13px;font-weight:700;cursor:pointer}
+      button:hover{background:rgba(0,0,0,.36)}
+      button.play{background:${onAccent === "#ffffff" ? accent : "rgba(0,0,0,.32)"};border-width:2px;padding:5px 12px}
+      button.on{background:${accentBright};color:${onAccent};border-color:${accentBright}}
+      .vol{width:70px;accent-color:${barText};cursor:pointer}
+    </style></head><body>
+      <div class="top">
+        <img id="mCover" class="cov" src="${location.origin}/assets/music_magnet.svg" alt="">
+        <div class="meta">
+          <div id="mTitle" class="title">Music Magnet</div>
+          <div id="mSub" class="sub">Ready</div>
+        </div>
+      </div>
+      <div class="scrub">
+        <span id="mCur">0:00</span>
+        <input id="mSeek" type="range" min="0" max="1000" value="0">
+        <span id="mDur">0:00</span>
+      </div>
+      <div class="bar">
+        <div class="ctrls">
+          <button id="mPrev" title="Previous">⏮</button>
+          <button id="mPlay" class="play" title="Play/Pause">▶</button>
+          <button id="mNext" title="Next">⏭</button>
+          <button id="mLoop" title="Loop Track">🔁</button>
+          <button id="mShuffle" title="Shuffle">🔀</button>
+        </div>
+        <input id="mVol" class="vol" type="range" min="0" max="1" step="0.02" value="${audioEl.volume}" title="Volume">
+      </div>
+    </body></html>`);
+    doc.close();
+
+    doc.getElementById("mPrev").addEventListener("click", playPrevAudio);
+    doc.getElementById("mNext").addEventListener("click", playNextAudio);
+    doc.getElementById("mPlay").addEventListener("click", () => {
+      if (audioEl.paused) {
+        if (state.audioIndex < 0 && state.audioQueue.length) playAudioAt(0);
+        else audioEl.play().catch(() => {});
+      } else {
+        audioEl.pause();
+      }
+    });
+    doc.getElementById("mLoop").addEventListener("click", () => {
+      state.audioLoop = !state.audioLoop;
+      syncAudioToggleUI();
+    });
+    doc.getElementById("mShuffle").addEventListener("click", () => {
+      state.audioShuffle = !state.audioShuffle;
+      syncAudioToggleUI();
+    });
+    const mSeek = doc.getElementById("mSeek");
+    mSeek.addEventListener("input", () => {
+      mSeek.dataset.dragging = "1";
+    });
+    mSeek.addEventListener("change", () => {
+      const dur = audioEl.duration || 0;
+      if (dur > 0) audioEl.currentTime = (Number(mSeek.value) / 1000) * dur;
+      delete mSeek.dataset.dragging;
+    });
+    doc.getElementById("mVol").addEventListener("input", (ev) => {
+      audioEl.volume = Number(ev.target.value);
+      $("apVolume").value = ev.target.value;
+    });
+    win.addEventListener("pagehide", () => {
+      state.miniWin = null;
+    });
+    syncMiniPlayerUI();
+  }
+
+  $("btnApPopout").addEventListener("click", openAudioMiniPlayer);
+  $("btnFooterPopout").addEventListener("click", openAudioMiniPlayer);
+
   /* ---------------- Built-in Video & Shorts Player ---------------- */
   const videoEl = $("videoPlayer");
 
@@ -768,6 +1222,12 @@
       videoEl.requestFullscreen().catch(() => {});
     }
   });
+  $("btnVpVlc").addEventListener("click", () => {
+    const item = state.videoQueue[state.videoIndex];
+    if (!item || !item.mp4) return;
+    videoEl.pause();
+    sendToVlc({ paths: [item.mp4], mode: state.videoLoop ? "loop" : "play" });
+  });
   $("btnVpExternal").addEventListener("click", async () => {
     const item = state.videoQueue[state.videoIndex];
     if (!item || !item.mp4) return;
@@ -803,7 +1263,9 @@
           <div class="album-meta"></div>
         </div>
         <div class="btn-row">
-          <button type="button" class="btn btn-sm btn-primary sec-play-vids" data-tooltip="Play this video section in Music Magnet's built-in video player.">▶ Play All</button>
+          <button type="button" class="btn btn-sm btn-primary sec-play-vids" data-tooltip="Play this video section inside Music Magnet's built-in video player.">▶ Play In-App</button>
+          <button type="button" class="btn btn-sm btn-secondary sec-vlc-play" data-tooltip="Export video-only playlist (.m3u8) and play in VLC Media Player.">▶ VLC</button>
+          <button type="button" class="btn btn-sm btn-secondary sec-vlc-loop" data-tooltip="Export video-only playlist (.m3u8) and play continuously on Loop in VLC.">🔁 VLC Loop</button>
         </div>
       </div>
       <table class="track-table"><tbody></tbody></table>
@@ -814,6 +1276,12 @@
       const firstIdx = state.videoQueue.findIndex((q) => q.mp4 === list[0].mp4);
       playVideoAt(firstIdx >= 0 ? firstIdx : 0, { forceLoop: false });
     });
+    block.querySelector(".sec-vlc-play").addEventListener("click", () =>
+      sendToVlc({ output_dir: state.selectedCatalogDir, mode: "play" })
+    );
+    block.querySelector(".sec-vlc-loop").addEventListener("click", () =>
+      sendToVlc({ output_dir: state.selectedCatalogDir, mode: "loop" })
+    );
 
     const tbody = block.querySelector("tbody");
     list.forEach((v) => {
@@ -829,7 +1297,8 @@
         <td class="track-dur">${fmtDuration(v.duration_sec)}</td>
         <td class="video-actions">
           <button type="button" class="btn btn-sm btn-primary vid-play" data-tooltip="Play this MP4 inside Music Magnet.">▶ Play</button>
-          <button type="button" class="btn btn-sm btn-secondary vid-loop" data-tooltip="Play this MP4 on continuous loop (ideal for background animation loops).">🔁</button>
+          <button type="button" class="btn btn-sm btn-secondary vid-loop" data-tooltip="Play this MP4 on continuous loop inside Music Magnet.">🔁</button>
+          <button type="button" class="btn btn-sm btn-secondary vid-vlc" data-tooltip="Open and play this MP4 directly in VLC Media Player.">VLC</button>
           <button type="button" class="btn btn-sm btn-ghost vid-ext" data-tooltip="Open this MP4 in your default Windows player.">↗</button>
         </td>
       `;
@@ -839,6 +1308,9 @@
       );
       row.querySelector(".vid-loop").addEventListener("click", () =>
         playVideoAt(qIdx >= 0 ? qIdx : 0, { forceLoop: true })
+      );
+      row.querySelector(".vid-vlc").addEventListener("click", () =>
+        sendToVlc({ paths: [v.mp4], mode: "play" })
       );
       row.querySelector(".vid-ext").addEventListener("click", async () => {
         try {
@@ -885,8 +1357,9 @@
               <div class="album-meta"></div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all tracks in this album to AIMP's active playlist.">Queue</button>
-              <button type="button" class="btn btn-sm btn-primary alb-play" data-tooltip="Add and immediately play this album in AIMP.">Play</button>
+              <button type="button" class="btn btn-sm btn-primary alb-play-inapp" data-tooltip="Play this album inside Music Magnet (supports Pop-Out mini-player).">▶ In-App</button>
+              <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all tracks in this album to AIMP's active playlist.">+ AIMP</button>
+              <button type="button" class="btn btn-sm btn-secondary alb-play" data-tooltip="Add and immediately play this album in AIMP.">AIMP ▶</button>
             </div>
           </div>
           <table class="track-table"><tbody></tbody></table>
@@ -894,6 +1367,10 @@
         block.querySelector(".album-title").textContent = rel.title || "Untitled Album";
         block.querySelector(".album-meta").textContent =
           `${rel.artist || ""} · ${rel.release_date || ""} · ${(rel.tracks || []).length} tracks`;
+        block.querySelector(".alb-play-inapp").addEventListener("click", () => {
+          const firstIdx = state.audioQueue.findIndex((q) => q.mp3 === mp3Paths[0]);
+          playAudioAt(firstIdx >= 0 ? firstIdx : 0);
+        });
         block.querySelector(".alb-queue").addEventListener("click", () =>
           sendToAimp({ paths: mp3Paths, mode: "insert" })
         );
@@ -904,17 +1381,21 @@
         const tbody = block.querySelector("tbody");
         (rel.tracks || []).forEach((tr, idx) => {
           const full = itemsById[tr.youtube_id] || {};
+          const aIdx = state.audioQueue.findIndex((q) => q.mp3 === tr.mp3);
           const row = document.createElement("tr");
+          row.dataset.audioPath = tr.mp3 || "";
           row.innerHTML = `
             <td class="track-num">${tr.track_number || idx + 1}</td>
             <td class="track-title"></td>
             <td class="track-dur">${fmtDuration(full.duration_sec)}</td>
             <td class="track-actions">
+              <button type="button" class="btn btn-sm btn-primary tr-inapp" data-tooltip="Play this track inside Music Magnet.">▶</button>
               <button type="button" class="btn btn-sm btn-ghost tr-q" data-tooltip="Add this track to AIMP's active playlist.">+ AIMP</button>
-              <button type="button" class="btn btn-sm btn-secondary tr-p" data-tooltip="Play this track immediately in AIMP.">▶</button>
+              <button type="button" class="btn btn-sm btn-secondary tr-p" data-tooltip="Play this track immediately in AIMP.">AIMP</button>
             </td>
           `;
           row.querySelector(".track-title").textContent = tr.title || "Untitled";
+          row.querySelector(".tr-inapp").addEventListener("click", () => playAudioAt(aIdx >= 0 ? aIdx : 0));
           row.querySelector(".tr-q").addEventListener("click", () =>
             sendToAimp({ paths: [tr.mp3], mode: "insert" })
           );
@@ -940,12 +1421,17 @@
               <div class="album-meta">${singles.length} standalone track(s)</div>
             </div>
             <div class="btn-row">
-              <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all singles to AIMP's active playlist.">Queue</button>
-              <button type="button" class="btn btn-sm btn-primary alb-play" data-tooltip="Play all singles in AIMP.">Play</button>
+              <button type="button" class="btn btn-sm btn-primary alb-play-inapp" data-tooltip="Play singles inside Music Magnet.">▶ In-App</button>
+              <button type="button" class="btn btn-sm btn-secondary alb-queue" data-tooltip="Add all singles to AIMP's active playlist.">+ AIMP</button>
+              <button type="button" class="btn btn-sm btn-secondary alb-play" data-tooltip="Play all singles in AIMP.">AIMP ▶</button>
             </div>
           </div>
           <table class="track-table"><tbody></tbody></table>
         `;
+        block.querySelector(".alb-play-inapp").addEventListener("click", () => {
+          const firstIdx = state.audioQueue.findIndex((q) => q.mp3 === mp3Paths[0]);
+          playAudioAt(firstIdx >= 0 ? firstIdx : 0);
+        });
         block.querySelector(".alb-queue").addEventListener("click", () =>
           sendToAimp({ paths: mp3Paths, mode: "insert" })
         );
@@ -955,17 +1441,21 @@
         const tbody = block.querySelector("tbody");
         singles.forEach((s, idx) => {
           const mp3 = (s.files || {}).mp3;
+          const aIdx = state.audioQueue.findIndex((q) => q.mp3 === mp3);
           const row = document.createElement("tr");
+          row.dataset.audioPath = mp3 || "";
           row.innerHTML = `
             <td class="track-num">${idx + 1}</td>
             <td class="track-title"></td>
             <td class="track-dur">${fmtDuration(s.duration_sec)}</td>
             <td class="track-actions">
+              <button type="button" class="btn btn-sm btn-primary tr-inapp" data-tooltip="Play this track inside Music Magnet.">▶</button>
               <button type="button" class="btn btn-sm btn-ghost tr-q" data-tooltip="Add this track to AIMP's active playlist.">+ AIMP</button>
-              <button type="button" class="btn btn-sm btn-secondary tr-p" data-tooltip="Play this track immediately in AIMP.">▶</button>
+              <button type="button" class="btn btn-sm btn-secondary tr-p" data-tooltip="Play this track immediately in AIMP.">AIMP</button>
             </td>
           `;
           row.querySelector(".track-title").textContent = s.title || "Untitled";
+          row.querySelector(".tr-inapp").addEventListener("click", () => playAudioAt(aIdx >= 0 ? aIdx : 0));
           row.querySelector(".tr-q").addEventListener("click", () => sendToAimp({ paths: [mp3], mode: "insert" }));
           row.querySelector(".tr-p").addEventListener("click", () => sendToAimp({ paths: [mp3], mode: "add_play" }));
           tbody.appendChild(row);
@@ -978,15 +1468,16 @@
     const shorts = state.videoQueue.filter((v) => v.kind === "short");
 
     if (showVideos && videos.length > 0) {
-      renderVideoSection(container, "Videos (MP4)", `${videos.length} downloaded video(s) — built-in player & loop support`, videos);
+      renderVideoSection(container, "Videos (MP4)", `${videos.length} downloaded video(s) — in-app player & VLC playlist support`, videos);
     }
     if (showShorts && shorts.length > 0) {
-      renderVideoSection(container, "Shorts (MP4)", `${shorts.length} downloaded short(s) — built-in player & loop support`, shorts);
+      renderVideoSection(container, "Shorts (MP4)", `${shorts.length} downloaded short(s) — in-app player & VLC playlist support`, shorts);
     }
 
     if (!container.children.length) {
       container.innerHTML = '<div class="empty-state">No items match this filter in the selected archive.</div>';
     }
+    highlightPlayingAudioRow();
     highlightPlayingVideoRow();
   }
 
@@ -1003,7 +1494,42 @@
 
       const hasData = Boolean(data.exists);
       const items = data.items || [];
-      const audioCount = items.filter((i) => i.kind === "release_track" || i.kind === "single").length;
+      const itemsById = {};
+      items.forEach((it) => {
+        if ((it.kind === "release_track" || it.kind === "single") && it.youtube_id) {
+          itemsById[it.youtube_id] = it;
+        }
+      });
+
+      const audioQueue = [];
+      (data.releases || []).forEach((rel) => {
+        (rel.tracks || []).forEach((tr) => {
+          if (!tr.mp3) return;
+          const full = itemsById[tr.youtube_id] || {};
+          audioQueue.push({
+            title: tr.title || full.title || "Untitled",
+            artist: full.artist || rel.artist || data.artist || "",
+            album: rel.title || "",
+            mp3: tr.mp3,
+            cover: (full.files && (full.files.album_art || full.files.song_art)) || rel.cover_art || null,
+          });
+        });
+      });
+      items
+        .filter((i) => i.kind === "single" && i.files && i.files.mp3)
+        .forEach((s) => {
+          audioQueue.push({
+            title: s.title || "Untitled",
+            artist: s.artist || data.artist || "",
+            album: s.album || "Singles",
+            mp3: s.files.mp3,
+            cover: s.files.song_art || null,
+          });
+        });
+      state.audioQueue = audioQueue;
+      state.audioIndex = -1;
+
+      const audioCount = audioQueue.length;
       const videoItems = items
         .filter((i) => (i.kind === "video" || i.kind === "short") && i.files && i.files.mp4)
         .map((i) => ({
@@ -1024,12 +1550,16 @@
       $("cntVideos").textContent = vidCount;
       $("cntShorts").textContent = shortCount;
       $("libFilterBar").classList.toggle("hidden", !hasData);
-      $("btnLibPlayVideos").classList.toggle("hidden", !hasData || videoItems.length === 0);
+      $("btnLibPlayAudioInApp").classList.toggle("hidden", !hasData || audioCount === 0);
       $("btnLibQueueAll").classList.toggle("hidden", !hasData || audioCount === 0);
       $("btnLibPlayAll").classList.toggle("hidden", !hasData || audioCount === 0);
+      $("btnLibPlayVideos").classList.toggle("hidden", !hasData || videoItems.length === 0);
+      $("btnLibVlcPlay").classList.toggle("hidden", !hasData || videoItems.length === 0);
+      $("btnLibVlcQueue").classList.toggle("hidden", !hasData || videoItems.length === 0);
       $("btnLibOpenDir").classList.toggle("hidden", !hasData);
 
       if (!hasData) {
+        closeAudioPlayer();
         closeVideoPlayer();
         container.innerHTML = `<div class="empty-state">No <code>catalog.json</code> found in <code>${outputDir}</code>.</div>`;
         return;
@@ -1041,7 +1571,14 @@
     }
   }
 
+  $("btnLibPlayAudioInApp").addEventListener("click", () => playAudioAt(0));
   $("btnLibPlayVideos").addEventListener("click", () => playVideoAt(0, { forceLoop: false }));
+  $("btnLibVlcPlay").addEventListener("click", () =>
+    sendToVlc({ output_dir: state.selectedCatalogDir, mode: "play" })
+  );
+  $("btnLibVlcQueue").addEventListener("click", () =>
+    sendToVlc({ output_dir: state.selectedCatalogDir, mode: "enqueue" })
+  );
 
   $("btnBrowseCatalog").addEventListener("click", async () => {
     try {
@@ -1090,6 +1627,10 @@
     $("inputAimpPath").value = s.aimp_path || "";
     $("chkAimpAutoSend").checked = s.aimp_auto_send !== false;
     $("selectAimpMode").value = s.aimp_send_mode || "insert";
+
+    $("inputVlcPath").value = s.vlc_path || "";
+    $("chkVlcAutoSend").checked = Boolean(s.vlc_auto_send);
+    $("selectVlcMode").value = s.vlc_send_mode || "play";
     renderRecent(s.recent || []);
     updatePathPreview();
   }

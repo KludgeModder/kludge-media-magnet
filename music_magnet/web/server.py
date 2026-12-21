@@ -29,6 +29,7 @@ from ..catalog import CatalogSyncRunner
 from ..config import SyncConfig
 from ..metadata_providers import ExternalMetadataProvider
 from ..utils import atomic_write_json, read_json
+from ..vlc import VLCError, export_video_m3u8_playlist, find_vlc_exe, send_to_vlc
 from ..youtube import (
     YouTubeClient,
     YouTubeError,
@@ -56,6 +57,7 @@ def _default_music_dir() -> str:
 
 def _default_settings() -> dict[str, Any]:
     detected_aimp = find_aimp_exe()
+    detected_vlc = find_vlc_exe()
     return {
         "theme": "aimp",
         "output_dir": _default_music_dir(),
@@ -74,6 +76,9 @@ def _default_settings() -> dict[str, Any]:
         "aimp_path": str(detected_aimp) if detected_aimp else "",
         "aimp_auto_send": True,
         "aimp_send_mode": "insert",
+        "vlc_path": str(detected_vlc) if detected_vlc else "",
+        "vlc_auto_send": False,
+        "vlc_send_mode": "play",
         "recent": [],
     }
 
@@ -83,11 +88,15 @@ def load_settings(path: Path = SETTINGS_PATH) -> dict[str, Any]:
     stored = read_json(path, {})
     if isinstance(stored, dict):
         defaults.update(stored)
-    # Refresh AIMP detection if saved path is empty or missing
+    # Refresh AIMP/VLC detection if saved path is empty or missing
     if not defaults.get("aimp_path") or not Path(defaults["aimp_path"]).is_file():
         detected = find_aimp_exe()
         if detected:
             defaults["aimp_path"] = str(detected)
+    if not defaults.get("vlc_path") or not Path(defaults["vlc_path"]).is_file():
+        detected_v = find_vlc_exe()
+        if detected_v:
+            defaults["vlc_path"] = str(detected_v)
     return defaults
 
 
@@ -192,6 +201,9 @@ class SyncRequest(BaseModel):
     aimp_auto_send: bool = False
     aimp_send_mode: str = "insert"
     aimp_path: str = ""
+    vlc_auto_send: bool = False
+    vlc_send_mode: str = "play"
+    vlc_path: str = ""
 
 
 class PreviewRequest(BaseModel):
@@ -223,6 +235,9 @@ class SettingsUpdate(BaseModel):
     aimp_path: str | None = None
     aimp_auto_send: bool | None = None
     aimp_send_mode: str | None = None
+    vlc_path: str | None = None
+    vlc_auto_send: bool | None = None
+    vlc_send_mode: str | None = None
 
 
 class BrowseFileRequest(BaseModel):
@@ -250,6 +265,13 @@ class AIMPSendRequest(BaseModel):
 class AIMPControlRequest(BaseModel):
     action: str  # play | pause | playpause | stop | next | prev
     aimp_path: str = ""
+
+
+class VLCSendRequest(BaseModel):
+    paths: list[str] = Field(default_factory=list)
+    output_dir: str = ""
+    mode: str = "play"  # play | enqueue | loop | launch
+    vlc_path: str = ""
 
 
 def _build_sync_config(req: SyncRequest | PreviewRequest, *, dry_run: bool = False) -> SyncConfig:
@@ -330,7 +352,7 @@ def _open_native_dialog(kind: str, title: str, initial_dir: str, filetypes: list
         root.destroy()
 
 
-def _detect_environment(aimp_custom: str = "") -> dict[str, Any]:
+def _detect_environment(aimp_custom: str = "", vlc_custom: str = "") -> dict[str, Any]:
     ytdlp_ok = False
     ytdlp_info = ""
     try:
@@ -349,6 +371,7 @@ def _detect_environment(aimp_custom: str = "") -> dict[str, Any]:
         ffmpeg_info = str(exc)
 
     aimp_exe = find_aimp_exe(aimp_custom or None)
+    vlc_exe = find_vlc_exe(vlc_custom or None)
     js_rts = find_js_runtimes()
     return {
         "version": __version__,
@@ -359,14 +382,15 @@ def _detect_environment(aimp_custom: str = "") -> dict[str, Any]:
             "path": ", ".join(f"{n}:{p}" for n, p in js_rts),
         },
         "aimp": {"ok": aimp_exe is not None, "path": str(aimp_exe) if aimp_exe else ""},
+        "vlc": {"ok": vlc_exe is not None, "path": str(vlc_exe) if vlc_exe else ""},
     }
 
 
 def _collect_aimp_targets_for_output(output_dir: Path) -> list[Path]:
-    """Prefer generated master .m3u8 playlist, else all MP3 files in output_dir."""
+    """Prefer generated audio .m3u8 playlist (excluding video-only playlists), else MP3s."""
     if not output_dir.exists():
         return []
-    m3u8s = sorted(output_dir.glob("*.m3u8"))
+    m3u8s = sorted(p for p in output_dir.glob("*.m3u8") if not p.stem.lower().endswith("- videos"))
     if m3u8s:
         return [m3u8s[0]]
     mp3s: list[Path] = sorted(output_dir.glob("*.mp3"))
@@ -374,6 +398,18 @@ def _collect_aimp_targets_for_output(output_dir: Path) -> list[Path]:
         if sub.exists():
             mp3s.extend(sorted(sub.rglob("*.mp3")))
     return mp3s
+
+
+def _collect_vlc_targets_for_output(output_dir: Path) -> list[Path]:
+    """Return or generate a video-only .m3u8 playlist for VLC from an archive folder."""
+    if not output_dir.exists():
+        return []
+    cat_file = output_dir / "catalog.json"
+    cat_data = read_json(cat_file, {}) if cat_file.is_file() else {}
+    video_pl = export_video_m3u8_playlist(output_dir, cat_data if isinstance(cat_data, dict) else None)
+    if video_pl and video_pl.is_file():
+        return [video_pl]
+    return []
 
 
 def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool = True) -> FastAPI:
@@ -440,7 +476,7 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
         with state_lock:
             job = dict(job_state)
         return {
-            "env": _detect_environment(settings.get("aimp_path", "")),
+            "env": _detect_environment(settings.get("aimp_path", ""), settings.get("vlc_path", "")),
             "settings": settings,
             "job": job,
             "logs": hub.recent_logs(),
@@ -452,7 +488,7 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
         saved = save_settings(updates, settings_path)
         return {
             "settings": saved,
-            "env": _detect_environment(saved.get("aimp_path", "")),
+            "env": _detect_environment(saved.get("aimp_path", ""), saved.get("vlc_path", "")),
         }
 
     @app.get("/api/classify")
@@ -551,6 +587,9 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
                 "aimp_auto_send": req.aimp_auto_send,
                 "aimp_send_mode": req.aimp_send_mode,
                 "aimp_path": req.aimp_path or load_settings(settings_path).get("aimp_path", ""),
+                "vlc_auto_send": req.vlc_auto_send,
+                "vlc_send_mode": req.vlc_send_mode,
+                "vlc_path": req.vlc_path or load_settings(settings_path).get("vlc_path", ""),
             },
             settings_path,
         )
@@ -628,13 +667,29 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
                         except AIMPError as exc:
                             logger.warning("AIMP auto-send skipped: %s", exc)
 
+                vlc_sent = None
+                if req.vlc_auto_send and not result.get("cancelled"):
+                    v_targets = _collect_vlc_targets_for_output(cfg.output_dir)
+                    if v_targets:
+                        try:
+                            vlc_sent = send_to_vlc(
+                                v_targets,
+                                mode=req.vlc_send_mode or "play",
+                                custom_vlc_path=req.vlc_path or cur_settings.get("vlc_path") or None,
+                            )
+                            logger.info("Sent video playlist to VLC (%s)", req.vlc_send_mode)
+                        except VLCError as exc:
+                            logger.warning("VLC auto-send skipped: %s", exc)
+
                 result_summary = {
                     "output_dir": str(cfg.output_dir),
                     "artist": result.get("artist"),
                     "cancelled": bool(result.get("cancelled")),
                     "summary": result.get("summary") or {},
                     "playlists": result.get("playlists") or [],
+                    "video_playlist": result.get("video_playlist"),
                     "aimp_sent": aimp_sent,
+                    "vlc_sent": vlc_sent,
                 }
                 _update_job(
                     running=False,
@@ -748,6 +803,20 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
         try:
             return aimp_control(req.action, custom_aimp_path=aimp_path)
         except AIMPError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @app.post("/api/vlc/send")
+    def api_vlc_send(req: VLCSendRequest) -> dict[str, Any]:
+        settings = load_settings(settings_path)
+        vlc_path = req.vlc_path or settings.get("vlc_path") or None
+        targets: list[Path] = [Path(p) for p in req.paths if p]
+        if not targets and req.output_dir:
+            targets = _collect_vlc_targets_for_output(Path(req.output_dir).expanduser())
+            if not targets and req.mode != "launch":
+                raise HTTPException(status_code=404, detail="No MP4 videos or shorts found in this folder.")
+        try:
+            return send_to_vlc(targets, mode=req.mode, custom_vlc_path=vlc_path)
+        except VLCError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     @app.get("/api/health")

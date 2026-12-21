@@ -6,7 +6,7 @@
   <title>Music Magnet</title>
   <link rel="icon" href="/assets/music_magnet.svg" type="image/svg+xml" />
   <link rel="alternate icon" href="/favicon.ico" />
-  <link rel="stylesheet" href="/static/styles.css?v=1.1.1" />
+  <link rel="stylesheet" href="/static/styles.css?v=1.2.0" />
 </head>
 <body>
   <div class="app-shell">
@@ -22,7 +22,7 @@
 
       <nav class="nav-tabs" role="tablist">
         <button class="nav-tab active" data-tab="sync" role="tab" aria-selected="true" data-tooltip="Configure a YouTube URL, choose audio/video formats, and run incremental syncs.">Grab &amp; Sync</button>
-        <button class="nav-tab" data-tab="library" role="tab" aria-selected="false" data-tooltip="Browse your downloaded archives, album artwork, and queue or play tracks directly in AIMP.">Library &amp; AIMP</button>
+        <button class="nav-tab" data-tab="library" role="tab" aria-selected="false" data-tooltip="Play audio &amp; video in-app (with floating Pop-Out / PiP), or send playlists to AIMP and VLC.">Library &amp; Players</button>
       </nav>
 
       <div class="topbar-right">
@@ -30,6 +30,7 @@
           <span class="pill" id="pillYtdlp" data-tooltip="Checking yt-dlp status...">yt-dlp</span>
           <span class="pill" id="pillFfmpeg" data-tooltip="Checking FFmpeg status...">FFmpeg</span>
           <span class="pill" id="pillAimp" data-tooltip="Checking AIMP player status...">AIMP</span>
+          <span class="pill" id="pillVlc" data-tooltip="Checking VLC media player status...">VLC</span>
         </div>
 
         <div class="theme-switcher" role="group" aria-label="Theme">
@@ -259,21 +260,22 @@
 
           <!-- Right Column: AIMP Integration + Run & Live Console -->
           <div class="col-right">
-            <!-- AIMP Link Card -->
+            <!-- External Players Card (AIMP Audio + VLC Video) -->
             <div class="card aimp-card">
               <div class="card-header">
                 <div class="header-with-dot">
                   <span class="status-dot" id="aimpDot" data-tooltip="Green when AIMP.exe is detected and ready."></span>
-                  <h2>AIMP Player Link</h2>
+                  <h2>External Players — AIMP &amp; VLC</h2>
                 </div>
                 <div class="header-actions">
-                  <button class="btn btn-sm btn-secondary" id="btnLaunchAimp" type="button" data-tooltip="Open AIMP media player immediately.">Launch AIMP</button>
+                  <button class="btn btn-sm btn-secondary" id="btnLaunchAimp" type="button" data-tooltip="Open AIMP audio player immediately.">Launch AIMP</button>
+                  <button class="btn btn-sm btn-secondary" id="btnLaunchVlc" type="button" data-tooltip="Open VLC media player immediately.">Launch VLC</button>
                 </div>
               </div>
               <div class="card-body">
                 <label class="field-label" for="inputAimpPath">
-                  AIMP Executable
-                  <span class="info-tip" tabindex="0" data-tooltip="Path to your installed AIMP.exe. Music Magnet auto-detects standard install locations and uses AIMP CLI switches to queue, play, and control playback.">?</span>
+                  AIMP Executable <span class="muted">(Audio)</span>
+                  <span class="info-tip" tabindex="0" data-tooltip="Path to AIMP.exe. Used to queue, play, and control MP3 audio playlists (.m3u8).">?</span>
                 </label>
                 <div class="input-row">
                   <input id="inputAimpPath" type="text" placeholder="C:\Program Files (x86)\AIMP\AIMP.exe" />
@@ -281,20 +283,51 @@
                 </div>
 
                 <div class="aimp-auto-row">
-                  <label class="checkbox-row" data-tooltip="When enabled, Music Magnet automatically sends the generated .m3u8 playlist to AIMP as soon as a sync finishes.">
+                  <label class="checkbox-row" data-tooltip="When enabled, Music Magnet automatically sends the generated audio .m3u8 playlist to AIMP when a sync finishes.">
                     <input type="checkbox" id="chkAimpAutoSend" checked />
                     <span>Auto-send synced audio (.m3u8) to AIMP when finished</span>
                   </label>
-                  <select id="selectAimpMode" aria-label="AIMP send mode" data-tooltip="Choose how AIMP handles sent playlists: /INSERT adds to your active playlist, /ADD_PLAY adds and starts playing, /FILE opens as a playlist.">
-                    <option value="insert">Add to Playlist (/INSERT)</option>
-                    <option value="add_play">Add &amp; Play (/ADD_PLAY)</option>
-                    <option value="open">Open Playlist (/FILE)</option>
+                  <select id="selectAimpMode" aria-label="AIMP send mode" data-tooltip="Choose how AIMP handles sent audio playlists: /INSERT adds to active playlist, /ADD_PLAY adds and plays, /FILE opens as a playlist.">
+                    <option value="insert">AIMP: Add to Playlist (/INSERT)</option>
+                    <option value="add_play">AIMP: Add &amp; Play (/ADD_PLAY)</option>
+                    <option value="open">AIMP: Open Playlist (/FILE)</option>
                   </select>
                 </div>
 
                 <div class="btn-row">
-                  <button class="btn btn-secondary" id="btnSendAimpQueue" type="button" data-tooltip="Add the current destination folder's .m3u8 playlist (or MP3s) to AIMP's active playlist without interrupting playback.">Queue Folder in AIMP</button>
-                  <button class="btn btn-secondary" id="btnSendAimpPlay" type="button" data-tooltip="Add the current destination folder's .m3u8 playlist (or MP3s) to AIMP and start playing immediately.">Play Folder in AIMP</button>
+                  <button class="btn btn-secondary" id="btnSendAimpQueue" type="button" data-tooltip="Add the current destination folder's audio .m3u8 playlist to AIMP without interrupting playback.">Queue Audio in AIMP</button>
+                  <button class="btn btn-secondary" id="btnSendAimpPlay" type="button" data-tooltip="Add the current destination folder's audio .m3u8 playlist to AIMP and start playing immediately.">Play Audio in AIMP</button>
+                </div>
+
+                <div class="divider"></div>
+
+                <div class="header-with-dot">
+                  <span class="status-dot" id="vlcDot" data-tooltip="Green when vlc.exe is detected and ready."></span>
+                  <label class="field-label" for="inputVlcPath" style="margin:0;">
+                    VLC Executable <span class="muted">(Video-only playlists)</span>
+                    <span class="info-tip" tabindex="0" data-tooltip="Path to vlc.exe. Music Magnet exports a video-only .m3u8 playlist (* - Videos.m3u8) and can play, enqueue, or loop your MP4 videos directly in VLC.">?</span>
+                  </label>
+                </div>
+                <div class="input-row">
+                  <input id="inputVlcPath" type="text" placeholder="C:\Program Files\VideoLAN\VLC\vlc.exe" />
+                  <button class="btn btn-secondary" id="btnBrowseVlc" type="button" data-tooltip="Locate vlc.exe on your computer if installed in a custom folder.">Browse…</button>
+                </div>
+
+                <div class="aimp-auto-row">
+                  <label class="checkbox-row" data-tooltip="When enabled, Music Magnet exports a video-only .m3u8 playlist and sends it to VLC when a sync finishes.">
+                    <input type="checkbox" id="chkVlcAutoSend" />
+                    <span>Auto-send video-only playlist (.m3u8) to VLC when finished</span>
+                  </label>
+                  <select id="selectVlcMode" aria-label="VLC send mode" data-tooltip="Choose how VLC handles the video-only playlist: Play immediately, Enqueue into VLC's playlist, or Loop continuously.">
+                    <option value="play">VLC: Play Video Playlist</option>
+                    <option value="enqueue">VLC: Enqueue Video Playlist</option>
+                    <option value="loop">VLC: Play &amp; Loop Video Playlist</option>
+                  </select>
+                </div>
+
+                <div class="btn-row">
+                  <button class="btn btn-secondary" id="btnSendVlcPlay" type="button" data-tooltip="Export a video-only .m3u8 playlist for the current folder and play it in VLC.">Play Videos in VLC</button>
+                  <button class="btn btn-secondary" id="btnSendVlcQueue" type="button" data-tooltip="Export a video-only .m3u8 playlist for the current folder and enqueue it in VLC.">Queue Videos in VLC</button>
                 </div>
               </div>
             </div>
@@ -370,9 +403,12 @@
                 <div class="muted small" id="libSubtitle">Select a recent archive or open a folder to browse audio, videos, and shorts.</div>
               </div>
               <div class="header-actions" id="libActions">
-                <button class="btn btn-sm btn-secondary hidden" id="btnLibPlayVideos" type="button" data-tooltip="Play the Videos &amp; Shorts in this archive using Music Magnet's built-in video player.">Play Videos</button>
-                <button class="btn btn-sm btn-secondary hidden" id="btnLibQueueAll" type="button" data-tooltip="Queue every audio track in this archive into AIMP.">Queue Audio in AIMP</button>
-                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAll" type="button" data-tooltip="Queue and immediately play this archive's audio in AIMP.">Play Audio in AIMP</button>
+                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayAudioInApp" type="button" data-tooltip="Play this archive's MP3 audio inside Music Magnet (with Pop-Out mini-player support).">▶ Play Audio</button>
+                <button class="btn btn-sm btn-secondary hidden" id="btnLibPlayAll" type="button" data-tooltip="Send this archive's audio playlist to AIMP and play immediately.">AIMP Play</button>
+                <button class="btn btn-sm btn-secondary hidden" id="btnLibQueueAll" type="button" data-tooltip="Queue this archive's audio playlist into AIMP.">+ AIMP</button>
+                <button class="btn btn-sm btn-primary hidden" id="btnLibPlayVideos" type="button" data-tooltip="Play this archive's MP4 Videos &amp; Shorts inside Music Magnet.">▶ Play Videos</button>
+                <button class="btn btn-sm btn-secondary hidden" id="btnLibVlcPlay" type="button" data-tooltip="Export a video-only .m3u8 playlist and play all MP4 Videos &amp; Shorts in VLC.">VLC Play</button>
+                <button class="btn btn-sm btn-secondary hidden" id="btnLibVlcQueue" type="button" data-tooltip="Export a video-only .m3u8 playlist and enqueue all MP4 Videos &amp; Shorts in VLC.">+ VLC</button>
                 <button class="btn btn-sm btn-ghost hidden" id="btnLibOpenDir" type="button" data-tooltip="Open this archive folder in Windows Explorer.">Open Folder</button>
               </div>
             </div>
@@ -383,6 +419,40 @@
               <button type="button" class="filter-pill" data-lib-filter="audio" data-tooltip="Show MP3 Releases and Singles only.">Audio (<span id="cntAudio">0</span>)</button>
               <button type="button" class="filter-pill" data-lib-filter="videos" data-tooltip="Show downloaded MP4 Videos only.">Videos (<span id="cntVideos">0</span>)</button>
               <button type="button" class="filter-pill" data-lib-filter="shorts" data-tooltip="Show downloaded MP4 Shorts only.">Shorts (<span id="cntShorts">0</span>)</button>
+            </div>
+
+            <!-- Built-In Audio Player Stage (with Break-Out Floating Mini-Player) -->
+            <div class="audio-stage hidden" id="audioStage">
+              <div class="audio-stage-top">
+                <img id="apCover" class="audio-cover" src="/assets/music_magnet.svg" alt="" />
+                <div class="audio-meta">
+                  <div class="audio-title-row">
+                    <span class="tag">AUDIO</span>
+                    <strong id="apTitle">—</strong>
+                    <span class="muted small" id="apCounter"></span>
+                  </div>
+                  <div class="muted small" id="apSub">—</div>
+                </div>
+                <div class="btn-row">
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApPrev" data-tooltip="Previous track.">⏮</button>
+                  <button type="button" class="btn btn-sm btn-primary" id="btnApPlayPause" data-tooltip="Play or pause in-app audio.">▶</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApStop" data-tooltip="Stop playback and reset to 0:00.">■</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApNext" data-tooltip="Next track.">⏭</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApLoop" data-tooltip="Loop the current audio track continuously.">🔁</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApShuffle" data-tooltip="Shuffle playback order.">🔀</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApPopout" data-tooltip="Open a floating Break-Out mini-player window (like Video PiP) so you can keep controls on top while using other apps.">⧉ Pop Out</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnApToAimp" data-tooltip="Hand off the current track to AIMP and play it there.">↗ AIMP</button>
+                  <button type="button" class="btn btn-sm btn-ghost" id="btnApClose" data-tooltip="Stop playback and hide the in-app audio player.">✕</button>
+                </div>
+              </div>
+              <div class="audio-stage-scrub">
+                <span class="time-label" id="apCurrentTime">0:00</span>
+                <input type="range" id="apSeek" class="seek-slider" min="0" max="1000" value="0" aria-label="Seek audio" />
+                <span class="time-label" id="apDuration">0:00</span>
+                <button type="button" class="btn btn-sm btn-ghost" id="btnApMute" data-tooltip="Mute or unmute in-app audio.">🔊</button>
+                <input type="range" id="apVolume" class="vol-slider" min="0" max="1" step="0.02" value="0.9" aria-label="Audio volume" data-tooltip="Adjust in-app audio volume." />
+              </div>
+              <audio id="audioPlayer" preload="metadata"></audio>
             </div>
 
             <!-- Built-In Video & Shorts Player Stage -->
@@ -400,6 +470,7 @@
                   <button type="button" class="btn btn-sm btn-secondary active-toggle" id="btnVpAutoNext" data-tooltip="Automatically advance to the next video when playback finishes (when Loop is off).">Auto-Next</button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnVpPip" data-tooltip="Pop out into a floating Picture-in-Picture window.">PiP</button>
                   <button type="button" class="btn btn-sm btn-secondary" id="btnVpFullscreen" data-tooltip="View video in fullscreen.">⛶</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="btnVpVlc" data-tooltip="Play this video directly in VLC Media Player.">VLC</button>
                   <button type="button" class="btn btn-sm btn-ghost" id="btnVpExternal" data-tooltip="Open this MP4 in your default Windows media player.">↗ External</button>
                   <button type="button" class="btn btn-sm btn-ghost" id="btnVpClose" data-tooltip="Stop playback and hide the video player.">✕</button>
                 </div>
@@ -420,11 +491,15 @@
     <!-- Bottom AIMP-Inspired Transport & Status Bar -->
     <footer class="transport-bar">
       <div class="transport-controls">
-        <button class="transport-btn" data-aimp-ctrl="prev" data-tooltip="AIMP: Previous track (/PREV)">⏮</button>
-        <button class="transport-btn transport-play" data-aimp-ctrl="play" data-tooltip="AIMP: Play (/PLAY)">▶</button>
-        <button class="transport-btn" data-aimp-ctrl="pause" data-tooltip="AIMP: Pause (/PAUSE)">⏸</button>
-        <button class="transport-btn" data-aimp-ctrl="stop" data-tooltip="AIMP: Stop (/STOP)">■</button>
-        <button class="transport-btn" data-aimp-ctrl="next" data-tooltip="AIMP: Next track (/NEXT)">⏭</button>
+        <div class="transport-target-toggle" id="transportTargetToggle" role="group" aria-label="Transport target">
+          <button type="button" class="tt-btn active" data-transport-target="inapp" data-tooltip="Transport buttons control Music Magnet's built-in audio player.">In-App</button>
+          <button type="button" class="tt-btn" data-transport-target="aimp" data-tooltip="Transport buttons control AIMP external media player.">AIMP</button>
+        </div>
+        <button class="transport-btn" data-transport-ctrl="prev" data-tooltip="Previous track">⏮</button>
+        <button class="transport-btn transport-play" data-transport-ctrl="play" data-tooltip="Play">▶</button>
+        <button class="transport-btn" data-transport-ctrl="pause" data-tooltip="Pause">⏸</button>
+        <button class="transport-btn" data-transport-ctrl="stop" data-tooltip="Stop">■</button>
+        <button class="transport-btn" data-transport-ctrl="next" data-tooltip="Next track">⏭</button>
       </div>
 
       <div class="transport-status">
@@ -437,14 +512,15 @@
       </div>
 
       <div class="transport-right">
+        <button class="transport-link" id="btnFooterPopout" type="button" data-tooltip="Open floating Break-Out mini-player for in-app audio.">⧉ Pop Out</button>
         <button class="transport-link" id="btnFooterOpenOut" type="button" data-tooltip="Open the active destination folder in Windows Explorer.">Open Folder</button>
-        <span class="version-badge" id="versionBadge" data-tooltip="Music Magnet version">v1.1.1</span>
+        <span class="version-badge" id="versionBadge" data-tooltip="Music Magnet version">v1.2.0</span>
       </div>
     </footer>
   </div>
 
   <div class="toast-container" id="toastContainer"></div>
   <div id="mmTooltip" class="mm-tooltip" role="tooltip" aria-hidden="true"></div>
-  <script src="/static/app.js?v=1.1.1"></script>
+  <script src="/static/app.js?v=1.2.0"></script>
 </body>
 </html>

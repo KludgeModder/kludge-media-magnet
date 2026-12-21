@@ -27,6 +27,7 @@ from .utils import (
     sanitize_filename,
     title_similarity,
 )
+from .vlc import export_video_m3u8_playlist
 from .youtube import YouTubeClient
 
 logger = logging.getLogger("music_magnet")
@@ -1154,7 +1155,9 @@ class CatalogSyncRunner:
         atomic_write_json(self.config.catalog_json_path, catalog_payload)
         self._write_catalog_csv(all_items)
         playlists = export_m3u8_playlists(self.config.output_dir, catalog_payload)
+        video_playlist = export_video_m3u8_playlist(self.config.output_dir, catalog_payload)
         catalog_payload["playlists"] = [str(p) for p in playlists]
+        catalog_payload["video_playlist"] = str(video_playlist) if video_playlist else None
         self.ext.save_cache()
         self._emit_progress(
             "cancelled" if cancelled else "complete",
