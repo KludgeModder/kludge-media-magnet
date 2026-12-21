@@ -851,10 +851,29 @@ def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool
     return app
 
 
+def _launch_app_window(url: str) -> str:
+    """Open the Music Magnet URL in a standalone Chrome/Edge --app= window without flashing a console."""
+    candidates = [
+        ("Chrome", Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")),
+        ("Chrome", Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe")),
+        ("Edge", Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")),
+        ("Edge", Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")),
+    ]
+    for name, exe in candidates:
+        if exe.is_file():
+            subprocess.Popen([str(exe), f"--app={url}"], close_fds=True)
+            return f"{name} (--app mode)"
+    import webbrowser
+
+    webbrowser.open(url)
+    return "default browser"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="music-magnet-ui", description="Launch Music Magnet local web UI.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--port", type=int, default=8766, help="Bind port (default: 8766)")
+    parser.add_argument("--open-browser", action="store_true", help="Open the standalone Music Magnet app window once ready")
     parser.add_argument("--no-auto-shutdown", action="store_true", help="Keep server running after window closes")
     args = parser.parse_args(argv)
 
@@ -864,10 +883,34 @@ def main(argv: list[str] | None = None) -> int:
         datefmt="%H:%M:%S",
     )
 
+    url = f"http://{args.host}:{args.port}"
+    settings = load_settings()
+    env = _detect_environment(settings.get("aimp_path", ""), settings.get("vlc_path", ""))
+    logger.info("Music Magnet v%s local engine starting on %s", __version__, url)
+    logger.info("  yt-dlp:     %s", env["ytdlp"]["path"] if env["ytdlp"]["ok"] else "NOT FOUND")
+    logger.info("  FFmpeg:     %s", env["ffmpeg"]["path"] if env["ffmpeg"]["ok"] else "NOT FOUND")
+    logger.info("  JS Runtime: %s", env["js_runtime"]["path"] if env["js_runtime"]["ok"] else "NOT FOUND")
+    logger.info("  AIMP:       %s", env["aimp"]["path"] if env["aimp"]["ok"] else "Not detected")
+    logger.info("  VLC:        %s", env["vlc"]["path"] if env["vlc"]["ok"] else "Not detected")
+
     app = create_app(allow_auto_shutdown=not args.no_auto_shutdown)
-    config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning")
+    config = uvicorn.Config(app, host=args.host, port=args.port, log_level="info")
     server = uvicorn.Server(config)
     app.state.lifecycle.register_server(server)
+
+    if args.open_browser:
+        def _open_when_ready() -> None:
+            import time
+
+            for _ in range(40):
+                if server.started:
+                    break
+                time.sleep(0.1)
+            mode = _launch_app_window(url)
+            logger.info("Opened Music Magnet window via %s -> %s", mode, url)
+
+        threading.Thread(target=_open_when_ready, name="music-magnet-browser", daemon=True).start()
+
     server.run()
     return 0
 
