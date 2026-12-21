@@ -378,6 +378,14 @@ def _collect_aimp_targets_for_output(output_dir: Path) -> list[Path]:
 
 def create_app(*, settings_path: Path = SETTINGS_PATH, allow_auto_shutdown: bool = True) -> FastAPI:
     app = FastAPI(title="Music Magnet", version=__version__)
+
+    @app.middleware("http")
+    async def _no_cache_ui(request, call_next):
+        response = await call_next(request)
+        if request.url.path == "/" or request.url.path.startswith("/static/"):
+            response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+            response.headers["Pragma"] = "no-cache"
+        return response
     hub = _EventHub()
     ui_log_handler = _UILogHandler(hub)
     if not any(isinstance(h, _UILogHandler) for h in logger.handlers):

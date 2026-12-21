@@ -30,7 +30,7 @@ class SyncConfig:
     dry_run: bool = False
     limit: int | None = None
     external_cache_ttl_hours: int = 24
-    musicbrainz_user_agent: str = "MusicMagnet/1.1.0 (https://github.com/KludgeModder/kludge-music-magnet)"
+    musicbrainz_user_agent: str = "MusicMagnet/1.1.1 (https://github.com/KludgeModder/kludge-music-magnet)"
     extra_ytdlp_args: list[str] = field(default_factory=list)
 
     @property
